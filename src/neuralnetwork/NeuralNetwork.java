@@ -129,6 +129,7 @@ public class NeuralNetwork {
             List<SimpleMatrix> activationVectors = new ArrayList<>(parameters.weights.size()+1);
 
             verifyInputVector(input);
+            weightedSums.add(input);
             activationVectors.add(input);
             SimpleMatrix runningVector = input;
             for(int i = 0; i < parameters.weights.size(); i++) {
@@ -145,28 +146,54 @@ public class NeuralNetwork {
                 activationVectors.add(runningVector);
             }
 
-            //calculate the gradient vector
+            //create a place to store the gradient vector
             NNParameters gradientVector = new NNParameters(parameters.inputSize, parameters.hiddenLayerSize, parameters.outputSize, parameters.numberOfLayers);
 
-            double costByActivation = 0.0;
+            //calculate the first delta vector
+            SimpleMatrix firstDeltaVector = new SimpleMatrix(parameters.outputSize, 1);
+            SimpleMatrix lastWeightedSum = weightedSums.get(weightedSums.size()-1);
             for (int j = 0; j < parameters.outputSize; j++) {
-                costByActivation += 2 * (runningVector.get(j) - desiredOutput.get(j));
+                double costByActivation = 2 * (runningVector.get(j) - desiredOutput.get(j));
+                firstDeltaVector.set(j, costByActivation * normalizerDerivitave(lastWeightedSum.get(j)));
             }
-            for(int L = parameters.weights.size() - 1; L >= 0; L--) {
-                SimpleMatrix theseWeights = parameters.weights.get(L);
-                SimpleMatrix theseWeightedSums = weightedSums.get(L);
-                for(int j = 0; j < theseWeights.numRows(); j++) {
-                    double activationByWeightedSum = normalizerDerivitave(theseWeightedSums.get(j));
-                    //calculate and save the value of the gradient vector at this spot (bias)
-                    double newBiasValue = costByActivation * activationByWeightedSum;
-                    gradientVector.setBiasValue(L, j, newBiasValue);
-                    for(int k = 0; k < theseWeights.numCols(); k++) {
-                        double weightedSumByWeight = activationVectors.get(L).get(k);
-                        //calculate and save the value of the gradient vector at this spot (weight)
-                        double newWeightValue = costByActivation * activationByWeightedSum * weightedSumByWeight;
-                        gradientVector.setWeightValue(L, j, k, newWeightValue);
+            //apply corrections
+            for(int j = 0; j < firstDeltaVector.numRows(); j++) {
+                //apply the delta vector to the biases
+                gradientVector.setBiasValue(parameters.biases.size()-1, j, firstDeltaVector.get(j));
+                //apply the delta vector * previous activation to the weights
+                SimpleMatrix previousActivations = activationVectors.get(parameters.biases.size()-1);
+                for(int k = 0; k < previousActivations.numRows(); k++) {
+                    double activationTimesDelta = previousActivations.get(k) * firstDeltaVector.get(j);
+                    gradientVector.setWeightValue(parameters.weights.size()-1, j, k, activationTimesDelta);
+                }
+            }
+
+            //calculate previous delta vectors
+            SimpleMatrix previousDelta = firstDeltaVector;
+            for(int l = parameters.numberOfLayers - 1; l >= 1; l--) {
+                SimpleMatrix theseWeights = parameters.weights.get(l);
+                SimpleMatrix theseWeightedSums = weightedSums.get(l);
+                //create a place for the next delta vector
+                SimpleMatrix nextDeltaVector = new SimpleMatrix(theseWeights.numCols(), 1);
+                //calculate the next delta vector
+                SimpleMatrix weightsTransposeByPreviousDelta = theseWeights.transpose().mult(previousDelta);
+                for(int j = 0; j < theseWeightedSums.numRows(); j++) {
+                    double sigmaPrimeZ = normalizerDerivitave(theseWeightedSums.get(j));
+                    nextDeltaVector.set(j, weightsTransposeByPreviousDelta.get(j) * sigmaPrimeZ);
+                }
+                //apply corrections
+                for(int j = 0; j < nextDeltaVector.numRows(); j++) {
+                    //apply the delta vector to the biases
+                    gradientVector.setBiasValue(l-1, j, nextDeltaVector.get(j));
+                    //apply the delta vector * previous activation to the weights
+                    SimpleMatrix previousActivations = activationVectors.get(l-1);
+                    for(int k = 0; k < previousActivations.numRows(); k++) {
+                        double activationTimesDelta = previousActivations.get(k) * nextDeltaVector.get(j);
+                        gradientVector.setWeightValue(l-1, j, k, activationTimesDelta);
                     }
                 }
+                //prepare for the next iteration
+                previousDelta = nextDeltaVector;
             }
 
             //add this one to the sum
