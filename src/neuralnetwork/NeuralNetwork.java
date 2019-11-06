@@ -8,13 +8,9 @@ import java.util.Random;
 
 public class NeuralNetwork {
     //data members
-    private final int inputSize;
-    private final int hiddenLayerSize;
-    private final int outputSize;
-    private final int numberOfLayers;
+    private NNParameters parameters;
+
     private final double changeTolerance;
-    private List<SimpleMatrix> weights;
-    private List<SimpleMatrix> biases;
     private static final Random rand = new Random();
 
     //constructor
@@ -22,12 +18,9 @@ public class NeuralNetwork {
         if(hiddenLayers < 2){
             throw new IllegalArgumentException("Number of hidden layers must be 2 or greater.");
         }
-        this.inputSize = inputSize;
-        this.hiddenLayerSize = hiddenLayerSize;
-        this.outputSize = outputSize;
-        this.numberOfLayers = hiddenLayers + 1;
+        //by passing a Random object into the constructor, it will be initialized with random values
+        parameters = new NNParameters(inputSize, hiddenLayerSize, outputSize, hiddenLayers+1, rand);
         this.changeTolerance = changeTolerance;
-        generateRandomLayers();
     }
 
     //train a single input to its desired output
@@ -52,12 +45,12 @@ public class NeuralNetwork {
         do {
             biggestChange = 0.0;
             //copy weights and biases for comparison
-            List<SimpleMatrix> oldWeights = new ArrayList<>(weights.size());
-            for(SimpleMatrix toCopy: weights){
+            List<SimpleMatrix> oldWeights = new ArrayList<>(parameters.weights.size());
+            for(SimpleMatrix toCopy: parameters.weights){
                 oldWeights.add(toCopy.copy());
             }
-            List<SimpleMatrix> oldBiases = new ArrayList<>(biases.size());
-            for(SimpleMatrix toCopy: biases){
+            List<SimpleMatrix> oldBiases = new ArrayList<>(parameters.biases.size());
+            for(SimpleMatrix toCopy: parameters.biases){
                 oldBiases.add(toCopy.copy());
             }
 
@@ -65,15 +58,16 @@ public class NeuralNetwork {
             backPropogate(trainingDataList);
 
             //find the biggest change
-            double biggestWeightChange = findMaxChange(oldWeights, weights);
+            double biggestWeightChange = findMaxChange(oldWeights, parameters.weights);
             if(biggestWeightChange > biggestChange){
                 biggestChange = biggestWeightChange;
             }
-            double biggestBiasChange = findMaxChange(oldBiases, biases);
+            double biggestBiasChange = findMaxChange(oldBiases, parameters.biases);
             if(biggestBiasChange > biggestChange){
                 biggestChange = biggestBiasChange;
             }
 
+            System.out.println("biggestChange = " + biggestChange);
         } while(biggestChange > changeTolerance);
     }
 
@@ -118,53 +112,90 @@ public class NeuralNetwork {
         //gradient for bias at row j, in the bias vector indicated by L, is found by this expression:
         //d(z_j,L)/d(b_k,L) * d(a_j,L)/d(z_j,L) * d(C_0)/d(a_j,L)
 
-        //d(C_0)/d(a_j,L) = 2(a_j,L - y_j)
-        //d(a_j,L)/d(z_j,L) = e^(-z_j,L) * (1.0 + e^(-z_j,L))^-2
-        //d(z_j,L)/d(w_j,k,L) = a_k,L-1
-        //d(z_j,L)/d(b_k,L) = 1
+        //d(C_0)/d(a_j,L) = 2(a_j,L - y_j)                              costByActivation
+        //d(a_j,L)/d(z_j,L) = e^(-z_j,L) * (1.0 + e^(-z_j,L))^-2        activationByWeightedSum
+        //d(z_j,L)/d(w_j,k,L) = a_k,L-1                                 weightedSumByWeight
+        //d(z_j,L)/d(b_k,L) = 1                                         weightedSumByBias
 
-        //TODO
+        //establish a sum "gradient vector" starting with 0.0 in every slot
+        NNParameters sumGradientVector = new NNParameters(parameters.inputSize, parameters.hiddenLayerSize, parameters.outputSize, parameters.numberOfLayers);
+
+        for(Pair<SimpleMatrix, SimpleMatrix> trainingPair: trainingDataList) {
+            SimpleMatrix input = trainingPair.getKey();
+            SimpleMatrix desiredOutput = trainingPair.getValue();
+
+            //run the input through to get the activation values and weighted sums in each layer
+            List<SimpleMatrix> weightedSums = new ArrayList<>(parameters.weights.size());
+            List<SimpleMatrix> activationVectors = new ArrayList<>(parameters.weights.size()+1);
+
+            verifyInputVector(input);
+            activationVectors.add(input);
+            SimpleMatrix runningVector = input;
+            for(int i = 0; i < parameters.weights.size(); i++) {
+                //apply weights and biases
+                SimpleMatrix weightsMatrix = parameters.weights.get(i);
+                SimpleMatrix biasesVector = parameters.biases.get(i);
+                runningVector = weightsMatrix.mult(runningVector).plus(biasesVector);
+                weightedSums.add(runningVector.copy());
+                //normalize each value in the resulting vector
+                for(int j = 0; j < runningVector.numRows(); j++) {
+                    double newVal = normalize(runningVector.get(j));
+                    runningVector.set(j, newVal);
+                }
+                activationVectors.add(runningVector);
+            }
+
+            //calculate the gradient vector
+            NNParameters gradientVector = new NNParameters(parameters.inputSize, parameters.hiddenLayerSize, parameters.outputSize, parameters.numberOfLayers);
+
+            double costByActivation = 0.0;
+            for (int j = 0; j < parameters.outputSize; j++) {
+                costByActivation += 2 * (runningVector.get(j) - desiredOutput.get(j));
+            }
+            for(int L = parameters.weights.size() - 1; L >= 0; L--) {
+                SimpleMatrix theseWeights = parameters.weights.get(L);
+                SimpleMatrix theseWeightedSums = weightedSums.get(L);
+                for(int j = 0; j < theseWeights.numRows(); j++) {
+                    double activationByWeightedSum = normalizerDerivitave(theseWeightedSums.get(j));
+                    //calculate and save the value of the gradient vector at this spot (bias)
+                    double newBiasValue = costByActivation * activationByWeightedSum;
+                    gradientVector.setBiasValue(L, j, newBiasValue);
+                    for(int k = 0; k < theseWeights.numCols(); k++) {
+                        double weightedSumByWeight = activationVectors.get(L).get(k);
+                        //calculate and save the value of the gradient vector at this spot (weight)
+                        double newWeightValue = costByActivation * activationByWeightedSum * weightedSumByWeight;
+                        gradientVector.setWeightValue(L, j, k, newWeightValue);
+                    }
+                }
+            }
+
+            //add this one to the sum
+            sumGradientVector = sumGradientVector.plus(gradientVector);
+        }
+
+        //divide each value in the "gradient vector" by the size of the trainingDataList to get the average
+        NNParameters averageGradient = sumGradientVector.divide(trainingDataList.size());
+
+        //use the average gradient from training data to correct our neural network
+        parameters = parameters.minus(averageGradient);
     }
 
     //for a given input, calculate the output
     public SimpleMatrix calculate(SimpleMatrix inputVector){
         SimpleMatrix runningVector = inputVector;
         verifyInputVector(runningVector);
-        for(int i = 0; i < weights.size(); i++) {
+        for(int i = 0; i < parameters.weights.size(); i++) {
             //apply weights and biases
-            SimpleMatrix weightsMatrix = weights.get(i);
-            SimpleMatrix biasesVector = biases.get(i);
+            SimpleMatrix weightsMatrix = parameters.weights.get(i);
+            SimpleMatrix biasesVector = parameters.biases.get(i);
             runningVector = weightsMatrix.mult(runningVector).plus(biasesVector);
             //normalize each value in the resulting vector
             for(int j = 0; j < runningVector.numRows(); j++) {
-                double newVal = normalize(runningVector.getIndex(j, 0));
-                runningVector.set(j, 0, newVal);
+                double newVal = normalize(runningVector.get(j));
+                runningVector.set(j, newVal);
             }
         }
         return runningVector;
-    }
-
-    //initialize the weights with random values
-    private void generateRandomLayers(){
-        weights = new ArrayList<>(numberOfLayers);
-        biases = new ArrayList<>(numberOfLayers);
-        //generate the first transition
-        SimpleMatrix firstWeightMatrix = SimpleMatrix.random(hiddenLayerSize, inputSize, 0.0, 1.0, rand);
-        weights.add(firstWeightMatrix);
-        SimpleMatrix firstBiasesVector = SimpleMatrix.random(hiddenLayerSize, 1, 0.0, 1.0, rand);
-        biases.add(firstBiasesVector);
-        //generate the middle n-2 transitions
-        for(int i = 1; i < numberOfLayers - 1; i++) {
-            SimpleMatrix middleWeightMatrix = SimpleMatrix.random(hiddenLayerSize, hiddenLayerSize, 0.0, 1.0, rand);
-            weights.add(middleWeightMatrix);
-            SimpleMatrix middleBiasesVector = SimpleMatrix.random(hiddenLayerSize, 1, 0.0, 1.0, rand);
-            biases.add(middleBiasesVector);
-        }
-        //generate the last transition
-        SimpleMatrix lastWeightMatrix = SimpleMatrix.random(outputSize, hiddenLayerSize, 0.0, 1.0, rand);
-        weights.add(lastWeightMatrix);
-        SimpleMatrix lastBiasesVector = SimpleMatrix.random(outputSize, 1, 0.0, 1.0, rand);
-        biases.add(lastBiasesVector);
     }
 
     //check that an input vector is the right size
@@ -172,8 +203,8 @@ public class NeuralNetwork {
         if(inputVector.numCols() != 1){
             throw new IllegalArgumentException("The inputVector must be a vector, not a full matrix.");
         }
-        if(inputVector.numRows() != inputSize){
-            throw new IllegalArgumentException("The inputVector is of length " + inputVector.numRows() + " but " + inputSize + " was expected.");
+        if(inputVector.numRows() != parameters.inputSize){
+            throw new IllegalArgumentException("The inputVector is of length " + inputVector.numRows() + " but " + parameters.inputSize + " was expected.");
         }
     }
 
@@ -182,13 +213,13 @@ public class NeuralNetwork {
         if(outputVector.numCols() != 1){
             throw new IllegalArgumentException("The outputVector must be a vector, not a full matrix.");
         }
-        if(outputVector.numRows() != outputSize){
-            throw new IllegalArgumentException("The outputVector is of length " + outputVector.numRows() + " but " + outputSize + " was expected.");
+        if(outputVector.numRows() != parameters.outputSize){
+            throw new IllegalArgumentException("The outputVector is of length " + outputVector.numRows() + " but " + parameters.outputSize + " was expected.");
         }
     }
 
     private static double normalize(double z){
-        //if this function is change, it's derivitave needs to be re-calculated an re-incorporated into back-propogation
+        //if this function is changed, its derivitave needs to be re-calculated an re-incorporated into back-propogation
         return 1.0/(1.0 + Math.exp(-z));
     }
 
