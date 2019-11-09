@@ -106,17 +106,6 @@ public class NeuralNetwork {
     }
 
     private void backPropogate(List<Pair<SimpleMatrix, SimpleMatrix>> trainingDataList){
-        //gradient for weight at row j, column k, in the matrix indicated by L, is found by this expression:
-        //d(z_j,L)/d(w_j,k,L) * d(a_j,L)/d(z_j,L) * d(C_0)/d(a_j,L)
-
-        //gradient for bias at row j, in the bias vector indicated by L, is found by this expression:
-        //d(z_j,L)/d(b_k,L) * d(a_j,L)/d(z_j,L) * d(C_0)/d(a_j,L)
-
-        //d(C_0)/d(a_j,L) = 2(a_j,L - y_j)                              costByActivation
-        //d(a_j,L)/d(z_j,L) = e^(-z_j,L) * (1.0 + e^(-z_j,L))^-2        activationByWeightedSum
-        //d(z_j,L)/d(w_j,k,L) = a_k,L-1                                 weightedSumByWeight
-        //d(z_j,L)/d(b_k,L) = 1                                         weightedSumByBias
-
         //establish a sum "gradient vector" starting with 0.0 in every slot
         NNParameters sumGradientVector = new NNParameters(parameters.inputSize, parameters.hiddenLayerSize, parameters.outputSize, parameters.numberOfLayers);
 
