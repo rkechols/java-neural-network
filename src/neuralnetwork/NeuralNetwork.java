@@ -193,7 +193,7 @@ public class NeuralNetwork {
         NNParameters averageGradient = sumGradientVector.divide(trainingDataList.size());
 
         //use the average gradient from training data to correct our neural network
-        parameters = parameters.minus(averageGradient);
+        parameters = parameters.plus(averageGradient);
     }
 
     //for a given input, calculate the output

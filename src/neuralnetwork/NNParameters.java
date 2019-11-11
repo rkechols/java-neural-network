@@ -106,7 +106,7 @@ class NNParameters {
         return toReturn;
     }
 
-    NNParameters minus(NNParameters second){
+    /*NNParameters minus(NNParameters second){
         if(!second.dimensionMatch(inputSize, hiddenLayerSize, outputSize, numberOfLayers)){
             throw new IllegalArgumentException("The two NNParameters objects to subtract do not have matching dimensions.");
         }
@@ -128,7 +128,7 @@ class NNParameters {
             }
         }
         return toReturn;
-    }
+    }*/
 
     NNParameters divide(double denominator){
         NNParameters toReturn = new NNParameters(inputSize, hiddenLayerSize, outputSize, numberOfLayers);
