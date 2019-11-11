@@ -12,7 +12,7 @@ public class DigitRecognizer {
             System.err.println("Training data not loaded properly; aborting construction of neural network");
             return;
         }
-        NeuralNetwork nn = new NeuralNetwork((28*28), 16, 11, 2, 0.0001);
+        NeuralNetwork nn = new NeuralNetwork((28*28), 16, MNIST_FileReader.NUMBER_OF_LABEL_TYPES, 2, 0.0001);
         nn.train(trainingData);
 
         SimpleMatrix sampleInput = SimpleMatrix.random((28*28), 1, 0.0, 1.0, rand);

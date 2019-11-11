@@ -147,7 +147,7 @@ class NNParameters {
         return toReturn;
     }
 
-    boolean dimensionMatch(int inputSizeIn, int hiddenLayerSizeIn, int outputSizeIn, int numberOfLayersIn){
+    private boolean dimensionMatch(int inputSizeIn, int hiddenLayerSizeIn, int outputSizeIn, int numberOfLayersIn){
         return (inputSizeIn == inputSize &&
                 hiddenLayerSizeIn == hiddenLayerSize &&
                 outputSizeIn == outputSize &&

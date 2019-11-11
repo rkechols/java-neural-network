@@ -5,29 +5,29 @@ import java.nio.ByteBuffer;
 import java.util.ArrayList;
 import java.util.List;
 
-public class MNIST_FileReader {
-    public static final int NUMBER_OF_LABEL_TYPES = 11;
+class MNIST_FileReader {
+    static final int NUMBER_OF_LABEL_TYPES = 11;
     private final String imagesFileName;
     private final String labelsFileName;
     private int imageHeight;
     private int imageWidth;
 
-    public MNIST_FileReader(String imagesFileName, String labelsFileName) {
+    MNIST_FileReader(String imagesFileName, String labelsFileName) {
         this.imagesFileName = imagesFileName;
         this.labelsFileName = labelsFileName;
     }
 
-    public List<Pair<SimpleMatrix, SimpleMatrix>> readFiles(){
+    List<Pair<SimpleMatrix, SimpleMatrix>> readFiles(){
         try(BufferedInputStream imagesFile = new BufferedInputStream(new FileInputStream(new File(imagesFileName)));
             BufferedInputStream labelsFile = new BufferedInputStream(new FileInputStream(new File(labelsFileName)))) {
             //header in the images file
-            int magicNumberImages = read32bitInt(imagesFile);
+            /*int magicNumberImages =*/ read32bitInt(imagesFile);
             int numberOfImages = read32bitInt(imagesFile);
             imageHeight = read32bitInt(imagesFile);
             imageWidth = read32bitInt(imagesFile);
 
             //header in the labels file
-            int magicNumberLabels = read32bitInt(labelsFile);
+            /*int magicNumberLabels =*/ read32bitInt(labelsFile);
             int numberOfLabels = read32bitInt(labelsFile);
             if(numberOfImages != numberOfLabels){
                 System.err.println("Mismatch between the number of images and labels.");
