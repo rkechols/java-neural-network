@@ -8,7 +8,7 @@ public class DigitRecognizer {
     public static void main(String[] args){
         //no args
         if(args.length == 0){
-            System.out.println("PRINT USAGE");
+            printUsage();
             return;
         }
 
@@ -17,7 +17,7 @@ public class DigitRecognizer {
         if(args[0].equals("load")){
             if(args.length == 1){
                 //needs a file name to load from
-                System.out.println("PRINT USAGE");
+                printUsage();
                 return;
             }
             String neuralNetworkFileName = args[1];
@@ -44,14 +44,14 @@ public class DigitRecognizer {
                 System.out.println("Neural network loaded successfully.");
             }
             catch (FileNotFoundException e) {
-                e.printStackTrace();
+                //e.printStackTrace();
                 System.err.println("File could not be found to load the neural network.");
             }
         }
         else if(args[0].equals("new")){
             if(args.length == 1){
                 //needs a file name to save to
-                System.out.println("PRINT USAGE");
+                printUsage();
                 return;
             }
             String fileNameToSave = args[1];
@@ -68,7 +68,8 @@ public class DigitRecognizer {
             try {
                 //construct and train the network
                 System.out.println("Training the neural network...");
-                nn = new NeuralNetwork((28*28), 16, MNIST_FileReader.NUMBER_OF_LABEL_TYPES, 2, 0.00015);
+                //nn = new NeuralNetwork((28*28), 16, MNIST_FileReader.NUMBER_OF_LABEL_TYPES, 2, 0.00015);
+                nn = new NeuralNetwork((28*28), 16, MNIST_FileReader.NUMBER_OF_LABEL_TYPES, 2, 0.003);
                 nn.train(trainingData);
                 //write the neural network to the file
                 BufferedWriter writer = new BufferedWriter(new FileWriter(new File(fileNameToSave)));
@@ -82,7 +83,7 @@ public class DigitRecognizer {
             }
         }
         else{
-            System.out.println("PRINT USAGE");
+            printUsage();
             return;
         }
 
@@ -150,5 +151,11 @@ public class DigitRecognizer {
             }
         }
         return maxIndex;
+    }
+    
+    private static void printUsage(){
+        System.out.println("Please provide command-line arguments in one of the following ways:");
+        System.out.println("new [filenameToCreate]");
+        System.out.println("load [filenameToLoad]");
     }
 }
