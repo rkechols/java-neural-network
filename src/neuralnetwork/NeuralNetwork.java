@@ -1,5 +1,6 @@
 package neuralnetwork;
 
+import com.google.gson.Gson;
 import javafx.util.Pair;
 import org.ejml.simple.SimpleMatrix;
 import java.util.ArrayList;
@@ -241,5 +242,15 @@ public class NeuralNetwork {
 
     private static double normalizerDerivitave(double z){
         return (Math.exp(-z) * Math.pow(1.0 + Math.exp(-z), -2.0));
+    }
+
+    public String serialize(){
+        Gson gson = new Gson();
+        return gson.toJson(this);
+    }
+
+    public static NeuralNetwork deserialize(String jsonNeuralNetwork){
+        Gson gson = new Gson();
+        return gson.fromJson(jsonNeuralNetwork, NeuralNetwork.class);
     }
 }
