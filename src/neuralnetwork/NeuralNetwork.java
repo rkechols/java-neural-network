@@ -1,6 +1,7 @@
 package neuralnetwork;
 
 import com.google.gson.Gson;
+import com.google.gson.GsonBuilder;
 import javafx.util.Pair;
 import org.ejml.simple.SimpleMatrix;
 import java.util.ArrayList;
@@ -245,7 +246,7 @@ public class NeuralNetwork {
     }
 
     public String serialize(){
-        Gson gson = new Gson();
+        Gson gson = new GsonBuilder().setPrettyPrinting().create();
         return gson.toJson(this);
     }
 

@@ -1,13 +1,10 @@
-import com.google.gson.Gson;
 import javafx.util.Pair;
 import neuralnetwork.NeuralNetwork;
 import org.ejml.simple.SimpleMatrix;
 import java.io.*;
 import java.util.List;
-import java.util.Random;
 
 public class DigitRecognizer {
-    private static final Random rand = new Random();
     public static void main(String[] args){
         //no args
         if(args.length == 0){
@@ -26,6 +23,7 @@ public class DigitRecognizer {
             String neuralNetworkFileName = args[1];
 
             try {
+                System.out.printf("Loading neural network from file %s\n", neuralNetworkFileName);
                 BufferedReader reader = new BufferedReader(new FileReader(new File(neuralNetworkFileName)));
                 //read the stuff in the file
                 StringBuilder stringifiedNN = new StringBuilder();
@@ -41,9 +39,9 @@ public class DigitRecognizer {
                     System.err.println("Could not properly read file to load NeuralNetwork");
                     return;
                 }
-                Gson gson = new Gson();
                 //make the neural network
-                nn = gson.fromJson(stringifiedNN.toString(), NeuralNetwork.class);
+                nn = NeuralNetwork.deserialize(stringifiedNN.toString());
+                System.out.println("Neural network loaded successfully.");
             }
             catch (FileNotFoundException e) {
                 e.printStackTrace();
@@ -59,6 +57,7 @@ public class DigitRecognizer {
             String fileNameToSave = args[1];
 
             //load training data
+            System.out.println("Loading training data...");
             List<Pair<SimpleMatrix, SimpleMatrix>> trainingData = loadTrainingData();
             if(trainingData == null){
                 System.err.println("Training data not loaded properly; aborting construction of neural network");
@@ -67,13 +66,15 @@ public class DigitRecognizer {
 
             //save the neural network to a file
             try {
-                BufferedWriter writer = new BufferedWriter(new FileWriter(new File(fileNameToSave)));
                 //construct and train the network
-                nn = new NeuralNetwork((28*28), 16, MNIST_FileReader.NUMBER_OF_LABEL_TYPES, 2, 0.0001);
+                System.out.println("Training the neural network...");
+                nn = new NeuralNetwork((28*28), 16, MNIST_FileReader.NUMBER_OF_LABEL_TYPES, 2, 0.00015);
                 nn.train(trainingData);
                 //write the neural network to the file
+                BufferedWriter writer = new BufferedWriter(new FileWriter(new File(fileNameToSave)));
                 writer.write(nn.serialize());
                 writer.close();
+                System.out.printf("Neural network constructed and saved to file %s\n", fileNameToSave);
             }
             catch (IOException e) {
                 e.printStackTrace();
@@ -91,22 +92,16 @@ public class DigitRecognizer {
         }
 
         //run test data
-        SimpleMatrix sampleInput = SimpleMatrix.random((28*28), 1, 0.0, 1.0, rand);
-        SimpleMatrix sampleAnswer = nn.calculate(sampleInput);
-        if(sampleAnswer.numCols() != 1){
-            System.err.println("The result of the calculation was a full matrix, not a vector as expected");
+        System.out.println("Loading testing data...");
+        //load testing data
+        List<Pair<SimpleMatrix, SimpleMatrix>> testingData = loadTestData();
+        if(testingData == null){
+            System.err.println("No testing data loaded to run tests.");
             return;
         }
-        double maxVal = -1.0;
-        int maxIndex = -1;
-        for(int i = 0; i < sampleAnswer.numRows(); i++) {
-            double thisVal = sampleAnswer.get(i, 0);
-            if(thisVal > maxVal){
-                maxVal = thisVal;
-                maxIndex = i;
-            }
-        }
-        System.out.println("maxIndex = " + maxIndex);
+        System.out.println("Run some tests...");
+        double accuracy = runTests(testingData, nn);
+        System.out.println("accuracy = " + accuracy);
     }
 
     private static List<Pair<SimpleMatrix, SimpleMatrix>> loadTrainingData(){
@@ -115,12 +110,45 @@ public class DigitRecognizer {
     }
 
     private static List<Pair<SimpleMatrix, SimpleMatrix>> loadTestData(){
-        //TODO
-        return null;
+        MNIST_FileReader reader = new MNIST_FileReader("mnist/test/t10k-images.idx3-ubyte", "mnist/test/t10k-labels.idx1-ubyte");
+        return reader.readFiles();
     }
 
-    private static double runTests(List<Pair<SimpleMatrix, SimpleMatrix>> testData){
-        //TODO
-        return 0.0;
+    private static double runTests(List<Pair<SimpleMatrix, SimpleMatrix>> testingData, NeuralNetwork nn){
+        int successCount = 0;
+        int totalCount = 0;
+        for(Pair<SimpleMatrix, SimpleMatrix> testingDatum : testingData) {
+            SimpleMatrix input = testingDatum.getKey();
+            SimpleMatrix expectedOutput = testingDatum.getValue();
+            //try to calculate the answer
+            SimpleMatrix actualOutput = nn.calculate(input);
+            if (actualOutput.numCols() == 1) {
+                totalCount++;
+            }
+            else {
+                System.err.println("One of the testing results was a full matrix, not a vector as expected");
+                continue;
+            }
+            if (findMaxIndex(expectedOutput) == findMaxIndex(actualOutput)) {
+                successCount++;
+            }
+        }
+        return ((double) successCount) / ((double) totalCount);
+    }
+
+    private static int findMaxIndex(SimpleMatrix vector){
+        if(vector.numCols() != 1){
+            throw new IllegalArgumentException("The argument was a full matrix, not a vector as expected");
+        }
+        double maxVal = -1.0;
+        int maxIndex = -1;
+        for(int i = 0; i < vector.numRows(); i++) {
+            double thisVal = vector.get(i, 0);
+            if(thisVal > maxVal){
+                maxVal = thisVal;
+                maxIndex = i;
+            }
+        }
+        return maxIndex;
     }
 }
