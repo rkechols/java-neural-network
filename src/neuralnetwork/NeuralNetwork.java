@@ -37,7 +37,7 @@ public class NeuralNetwork {
     }
 
     private double calculateErrorDerivative(SimpleMatrix actualOutput, SimpleMatrix desiredOutput){
-        return actualOutput.minus(desiredOutput).scale(2.0).elementSum();
+        return desiredOutput.minus(actualOutput).scale(2.0).elementSum();
     }
 
     //train a list of inputs and outputs
@@ -121,7 +121,7 @@ public class NeuralNetwork {
             SimpleMatrix desiredOutput = trainingPair.getValue();
 
             //run the input through to get the activation values and weighted sums in each layer
-            List<SimpleMatrix> beforeNormalizedZ = new ArrayList<>(L);
+            //List<SimpleMatrix> beforeNormalizedZ = new ArrayList<>(L);
             List<SimpleMatrix> activationA = new ArrayList<>(L+1);
 
             verifyInputVector(input);
@@ -132,7 +132,7 @@ public class NeuralNetwork {
                 SimpleMatrix weightsMatrix = parameters.weights.get(i);
                 SimpleMatrix biasesVector = parameters.biases.get(i);
                 SimpleMatrix temp = weightsMatrix.mult(runningVector).plus(biasesVector);
-                beforeNormalizedZ.add(temp);
+                //beforeNormalizedZ.add(temp);
                 runningVector = temp.copy();
                 //normalize each value in the resulting vector
                 for(int j = 0; j < temp.numRows(); j++) {
@@ -144,10 +144,10 @@ public class NeuralNetwork {
             SimpleMatrix finalResult = runningVector; // = activationA.get(L);
 
             //calculate the final f'
-            SimpleMatrix finalBeforeNormalizedZ = beforeNormalizedZ.get(L-1);
+            //SimpleMatrix finalBeforeNormalizedZ = beforeNormalizedZ.get(L-1);
             SimpleMatrix fPrimeL = new SimpleMatrix(parameters.outputSize, 1);
             for(int j = 0; j < parameters.outputSize; j++) {
-                fPrimeL.set(j, normalizerDerivitave(finalBeforeNormalizedZ.get(j)));
+                fPrimeL.set(j, normalizerDerivitave(finalResult.get(j)));
             }
 
             //create a place to store the gradient vector
@@ -170,18 +170,20 @@ public class NeuralNetwork {
             for(int l = L-2; l >= 0; l--) { //l represents the index of the delta we are about to find
                 SimpleMatrix thisWeightsMatrix = parameters.weights.get(l+1);
                 SimpleMatrix thisBiasVector = parameters.biases.get(l+1);
-                SimpleMatrix thisBeforeNormalizedZ = beforeNormalizedZ.get(l);
+                //SimpleMatrix thisBeforeNormalizedZ = beforeNormalizedZ.get(l);
+                SimpleMatrix previousActivationA = activationA.get(l+1);
                 SimpleMatrix thisActivationA = activationA.get(l);
 
+                SimpleMatrix weightsTransposeByPreviousDelta = thisWeightsMatrix.transpose().mult(previousDelta);
+
                 //calculate the f' vector at this layer
-                SimpleMatrix fPrimeVector = new SimpleMatrix(thisBeforeNormalizedZ.numRows(), 1);
-                for(int j = 0; j < thisBeforeNormalizedZ.numRows(); j++) {
-                    double fSubL_j = normalizerDerivitave(thisBeforeNormalizedZ.get(j));
+                SimpleMatrix fPrimeVector = new SimpleMatrix(previousActivationA.numRows(), 1);
+                for(int j = 0; j < previousActivationA.numRows(); j++) {
+                    double fSubL_j = normalizerDerivitave(previousActivationA.get(j));
                     fPrimeVector.set(j, fSubL_j);
                 }
 
                 //calculate the next delta vector
-                SimpleMatrix weightsTransposeByPreviousDelta = thisWeightsMatrix.transpose().mult(previousDelta);
                 SimpleMatrix nextDelta = new SimpleMatrix(fPrimeVector.numRows(), 1);
                 for(int i = 0; i < nextDelta.numRows(); i++){
                     double product = fPrimeVector.get(i) * weightsTransposeByPreviousDelta.get(i);
@@ -210,7 +212,7 @@ public class NeuralNetwork {
         NNParameters averageGradient = sumGradientVector.divide(trainingDataList.size());
 
         //use the average gradient from training data to correct our neural network
-        parameters = parameters.minus(averageGradient);
+        parameters = parameters.plus(averageGradient);
     }
 
     //for a given input, calculate the output
