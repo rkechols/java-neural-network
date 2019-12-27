@@ -69,7 +69,7 @@ public class DigitRecognizer {
                 //construct and train the network
                 System.out.println("Training the neural network...");
                 //nn = new NeuralNetwork((28*28), 16, MNIST_FileReader.NUMBER_OF_LABEL_TYPES, 2, 0.00015);
-                nn = new NeuralNetwork((28*28), 16, MNIST_FileReader.NUMBER_OF_LABEL_TYPES, 2, 0.003);
+                nn = new NeuralNetwork((28*28), 16, MNIST_FileReader.NUMBER_OF_LABEL_TYPES, 2, 0.0015);
                 nn.train(trainingData);
                 //write the neural network to the file
                 BufferedWriter writer = new BufferedWriter(new FileWriter(new File(fileNameToSave)));
