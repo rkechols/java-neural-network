@@ -11,18 +11,17 @@ import java.util.Random;
 public class NeuralNetwork {
 	//data members
 	private NNParameters parameters;
-
-	private final double changeTolerance;
+	private final double tolerance;
 	private static final Random rand = new Random();
 
 	//constructor
-	public NeuralNetwork(int inputSize, int hiddenLayerSize, int outputSize, int hiddenLayers, double changeTolerance) {
+	public NeuralNetwork(int inputSize, int hiddenLayerSize, int outputSize, int hiddenLayers, double tolerance) {
 		if(hiddenLayers < 2){
 			throw new IllegalArgumentException("Number of hidden layers must be 2 or greater.");
 		}
 		//by passing a Random object into the constructor, it will be initialized with random values
 		parameters = new NNParameters(inputSize, hiddenLayerSize, outputSize, hiddenLayers+1, rand);
-		this.changeTolerance = changeTolerance;
+		this.tolerance = tolerance;
 	}
 
 	//train a single input to its desired output
@@ -42,57 +41,22 @@ public class NeuralNetwork {
 
 	//train a list of inputs and outputs
 	public void train(List<Pair<SimpleMatrix, SimpleMatrix>> trainingDataList){
-		//for fun:
-		double averageCost = costFunction(trainingDataList);
-		System.out.println("averageCost = " + averageCost);
+		double costBeforeTraining = costFunction(trainingDataList);
+		System.out.println("costBeforeTraining = " + costBeforeTraining);
 
 		//use back-propogation to correct our weights and biases until all changes are very small
-		double biggestChange;
+		double changeInCost;
+		double previousCost = costBeforeTraining;
 		do {
-			biggestChange = 0.0;
-			//copy weights and biases for comparison
-			List<SimpleMatrix> oldWeights = new ArrayList<>(parameters.weights.size());
-			for(SimpleMatrix toCopy: parameters.weights){
-				oldWeights.add(toCopy.copy());
-			}
-			List<SimpleMatrix> oldBiases = new ArrayList<>(parameters.biases.size());
-			for(SimpleMatrix toCopy: parameters.biases){
-				oldBiases.add(toCopy.copy());
-			}
-
 			//adjust the current weights and biases
 			backPropogate(trainingDataList);
-
 			//make sure the cost is going down
-			double cost = costFunction(trainingDataList);
-			System.out.println("cost = " + cost);
-
-			//find the biggest change
-			double biggestWeightChange = findMaxChange(oldWeights, parameters.weights);
-			if(biggestWeightChange > biggestChange){
-				biggestChange = biggestWeightChange;
-			}
-			double biggestBiasChange = findMaxChange(oldBiases, parameters.biases);
-			if(biggestBiasChange > biggestChange){
-				biggestChange = biggestBiasChange;
-			}
-
-			//System.out.println("biggestChange = " + biggestChange);
-		} while(biggestChange > changeTolerance);
-	}
-
-	private static double findMaxChange(List<SimpleMatrix> oldValues, List<SimpleMatrix> newValues){
-		double biggestChange = 0.0;
-		for(int i = 0; i < newValues.size(); i++) {
-			SimpleMatrix oldMatrix = oldValues.get(i);
-			SimpleMatrix newMatrix = newValues.get(i);
-			SimpleMatrix diffMatrix = oldMatrix.minus(newMatrix);
-			double localMax = diffMatrix.elementMaxAbs();
-			if(localMax > biggestChange){
-				biggestChange = localMax;
-			}
-		}
-		return biggestChange;
+			double newCost = costFunction(trainingDataList);
+			System.out.println("cost = " + newCost);
+			changeInCost = previousCost - newCost;
+			//prepare for next iteration
+			previousCost = newCost;
+		} while(changeInCost > tolerance);
 	}
 
 	private double costFunction(List<Pair<SimpleMatrix, SimpleMatrix>> trainingDataList){
@@ -101,8 +65,9 @@ public class NeuralNetwork {
 		int exceptionCount = 0;
 		for(Pair<SimpleMatrix, SimpleMatrix> dataPair: trainingDataList) {
 			try {
-				//calculate the network's current error vector for this pair
-				costSum += calculateError(dataPair.getKey(), dataPair.getValue()).elementSum();
+				//calculate the network's current error vector for this pair and average the elements
+				SimpleMatrix errorVector = calculateError(dataPair.getKey(), dataPair.getValue());
+				costSum += (errorVector.elementSum())/((double) errorVector.numRows());
 			}
 			catch(IllegalArgumentException e){
 				//unable to use the given pair of input and output
