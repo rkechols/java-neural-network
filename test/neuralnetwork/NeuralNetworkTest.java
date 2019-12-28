@@ -13,7 +13,7 @@ class NeuralNetworkTest {
 	//members
 	private NeuralNetwork nn = null;
 	private List<Pair<SimpleMatrix, SimpleMatrix>> trainingData = null;
-	private static final double TOLERANCE = 0.00001;
+	private static final double TOLERANCE = 0.000001;
 
 	@BeforeEach
 	void setUp() {

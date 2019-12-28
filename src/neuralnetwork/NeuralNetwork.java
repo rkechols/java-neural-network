@@ -4,13 +4,15 @@ import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import javafx.util.Pair;
 import org.ejml.simple.SimpleMatrix;
+
 import java.util.ArrayList;
+import java.util.LinkedList;
 import java.util.List;
 import java.util.Random;
 
 public class NeuralNetwork {
 	//data members
-	private NNParameters parameters;
+	NNParameters parameters;
 	private final double tolerance;
 	private static final Random rand = new Random();
 
@@ -35,7 +37,7 @@ public class NeuralNetwork {
 		return desiredOutput.minus(actualOutput).elementPower(2.0);
 	}
 
-	private SimpleMatrix calculateErrorDerivative(SimpleMatrix actualOutput, SimpleMatrix desiredOutput){
+	static SimpleMatrix calculateErrorDerivative(SimpleMatrix actualOutput, SimpleMatrix desiredOutput){
 		return actualOutput.minus(desiredOutput).scale(-2.0);
 	}
 
@@ -81,95 +83,37 @@ public class NeuralNetwork {
 	}
 
 	private void backPropogate(List<Pair<SimpleMatrix, SimpleMatrix>> trainingDataList){
-		final int L = parameters.numberOfLayers;
-		//establish a sum "gradient vector" starting with 0.0 in every slot
-		NNParameters sumGradientVector = new NNParameters(parameters.inputSize, parameters.hiddenLayerSize, parameters.outputSize, L);
-
+		List<BackPropHelper> helpers = new LinkedList<>();
 		for(Pair<SimpleMatrix, SimpleMatrix> trainingPair: trainingDataList) {
 			SimpleMatrix input = trainingPair.getKey();
 			SimpleMatrix desiredOutput = trainingPair.getValue();
-
-			//run the input through to get the activation values and weighted sums in each layer
-			List<SimpleMatrix> beforeNormalizedZ = new ArrayList<>(L);
-			List<SimpleMatrix> activationA = new ArrayList<>(L+1);
-
-			verifyInputVector(input);
-			SimpleMatrix runningVector = input;
-			activationA.add(runningVector);
-			for(int i = 0; i < L; i++) {
-				//apply weights and biases
-				SimpleMatrix weightsMatrix = parameters.weights.get(i);
-				SimpleMatrix biasesVector = parameters.biases.get(i);
-				SimpleMatrix temp = weightsMatrix.mult(runningVector).plus(biasesVector);
-				beforeNormalizedZ.add(temp);
-				runningVector = temp.copy();
-				//normalize each value in the resulting vector
-				for(int j = 0; j < temp.numRows(); j++) {
-					double newVal = normalize(temp.get(j));
-					runningVector.set(j, newVal);
-				}
-				activationA.add(runningVector);
-			}
-			SimpleMatrix finalResult = runningVector; // = activationA.get(L);
-
-			//calculate the final f'
-			SimpleMatrix finalBeforeNormalizedZ = beforeNormalizedZ.get(L-1);
-			SimpleMatrix fPrimeL = normalizerDerivitave(finalBeforeNormalizedZ);
-
-			//create a place to store the gradient vector
-			NNParameters gradientVector = new NNParameters(parameters.inputSize, parameters.hiddenLayerSize, parameters.outputSize, L);
-
-			//each delta vector roughly corresponds to a z vector
-			//calculate the first delta vector
-			SimpleMatrix firstDeltaVector = calculateErrorDerivative(finalResult, desiredOutput).elementMult(fPrimeL);
-			//apply as a correction to the last set of biases
-			for(int row = 0; row < firstDeltaVector.numRows(); row++){
-				gradientVector.setBiasValue(L-1, row, firstDeltaVector.get(row));
-			}
-			//calculate this part of the weight gradient from the delta vector
-			SimpleMatrix firstWeightGradient = firstDeltaVector.mult(activationA.get(L-1).transpose());
-			//save thisGradient into to overall vector
-			for(int row = 0; row < firstWeightGradient.numRows(); row++){
-				for(int col = 0; col < firstWeightGradient.numCols(); col++){
-					gradientVector.setWeightValue(L-1, row, col, firstWeightGradient.get(row, col));
-				}
-			}
-
-			//calculate previous delta vectors and gradient
-			SimpleMatrix currentDelta = firstDeltaVector;
-			for(int l = L-2; l >= 0; l--) { //l represents the index of the delta we are about to find
-				SimpleMatrix thisWeightsMatrix = parameters.weights.get(l+1);
-				SimpleMatrix thisBeforeNormalizedZ = beforeNormalizedZ.get(l);
-				SimpleMatrix thisActivationA = activationA.get(l);
-
-				SimpleMatrix weightsTransposeByPreviousDelta = thisWeightsMatrix.transpose().mult(currentDelta);
-				//calculate the f' vector at this layer
-				SimpleMatrix fPrimeVector = normalizerDerivitave(thisBeforeNormalizedZ);
-
-				//calculate the next delta vector
-				currentDelta = weightsTransposeByPreviousDelta.elementMult(fPrimeVector);
-				//apply as a correction to this set of biases
-				for(int row = 0; row < currentDelta.numRows(); row++){
-					gradientVector.setBiasValue(l, row, currentDelta.get(row));
-				}
-
-				//calculate this part of the weight gradient from the delta vector
-				SimpleMatrix thisWeightGradient = currentDelta.mult(thisActivationA.transpose());
-				//apply as a correction to this set of weights
-				for(int row = 0; row < thisWeightGradient.numRows(); row++){
-					for(int col = 0; col < thisWeightGradient.numCols(); col++){
-						gradientVector.setWeightValue(l, row, col, thisWeightGradient.get(row, col));
-					}
-				}
-			}
-
-			//add this one to the sum
-			sumGradientVector = sumGradientVector.plus(gradientVector);
+			//Make a new thread calculate things
+			BackPropHelper helper = new BackPropHelper(this, input, desiredOutput);
+			helper.start();
+			helpers.add(helper);
 		}
+
+		//establish a sum "gradient vector" starting with 0.0 in every slot
+		NNParameters sumGradientVector = new NNParameters(parameters.inputSize, parameters.hiddenLayerSize, parameters.outputSize, parameters.numberOfLayers);
+
+		//wait for all of the helpers to finish
+		boolean allFinished;
+		do{
+			allFinished = true;
+			for(int i = 0; i < helpers.size(); i++){
+				BackPropHelper helper = helpers.get(i);
+				if(helper.isFinished()){
+					sumGradientVector = sumGradientVector.plus(helper.resultGradientVector);
+					helpers.remove(i--);
+				}
+				else {
+					allFinished = false;
+				}
+			}
+		} while(!allFinished);
 
 		//divide each value in the "gradient vector" by the size of the trainingDataList to get the average
 		NNParameters averageGradient = sumGradientVector.divide(trainingDataList.size());
-
 		//use the average gradient from training data to correct our neural network
 		parameters = parameters.plus(averageGradient);
 	}
@@ -193,7 +137,7 @@ public class NeuralNetwork {
 	}
 
 	//check that an input vector is the right size
-	private void verifyInputVector(SimpleMatrix inputVector){
+	void verifyInputVector(SimpleMatrix inputVector){
 		if(inputVector.numCols() != 1){
 			throw new IllegalArgumentException("The inputVector must be a vector, not a full matrix.");
 		}
@@ -212,7 +156,7 @@ public class NeuralNetwork {
 		}
 	}
 
-	private static double normalize(double z){
+	static double normalize(double z){
 		//if this function is changed, its derivitave needs to be re-calculated an re-incorporated into back-propogation
 		return 1.0/(1.0 + Math.exp(-z));
 	}
@@ -221,7 +165,7 @@ public class NeuralNetwork {
 		return (Math.exp(-z) * Math.pow(1.0 + Math.exp(-z), -2.0));
 	}
 
-	private static SimpleMatrix normalizerDerivitave(SimpleMatrix matrix){
+	static SimpleMatrix normalizerDerivitave(SimpleMatrix matrix){
 		SimpleMatrix toReturn = new SimpleMatrix(matrix.numRows(), matrix.numCols());
 		for(int row = 0; row < matrix.numRows(); row++){
 			for(int col = 0; col < matrix.numCols(); col++){
