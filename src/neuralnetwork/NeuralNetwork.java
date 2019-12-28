@@ -56,7 +56,8 @@ public class NeuralNetwork {
 			changeInCost = previousCost - newCost;
 			//prepare for next iteration
 			previousCost = newCost;
-		} while(changeInCost > tolerance);
+		} while(previousCost > tolerance);
+		//} while(changeInCost > tolerance);
 	}
 
 	private double costFunction(List<Pair<SimpleMatrix, SimpleMatrix>> trainingDataList){
