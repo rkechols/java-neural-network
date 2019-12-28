@@ -26,18 +26,18 @@ public class NeuralNetwork {
     }
 
     //train a single input to its desired output
-    private double calculateError(SimpleMatrix input, SimpleMatrix desiredOutput){
+    private SimpleMatrix calculateError(SimpleMatrix input, SimpleMatrix desiredOutput){
         //verify valid data to train on
         verifyInputVector(input);
         verifyOutputVector(desiredOutput);
         //figure out what the network gets right now
         SimpleMatrix actualOutput = calculate(input);
         //calculate the square of the difference
-        return desiredOutput.minus(actualOutput).elementPower(2.0).elementSum();
+        return desiredOutput.minus(actualOutput).elementPower(2.0);
     }
 
-    private double calculateErrorDerivative(SimpleMatrix actualOutput, SimpleMatrix desiredOutput){
-        return desiredOutput.minus(actualOutput).scale(-2.0).elementSum();
+    private SimpleMatrix calculateErrorDerivative(SimpleMatrix actualOutput, SimpleMatrix desiredOutput){
+        return actualOutput.minus(desiredOutput).scale(-2.0);
     }
 
     //train a list of inputs and outputs
@@ -63,6 +63,10 @@ public class NeuralNetwork {
             //adjust the current weights and biases
             backPropogate(trainingDataList);
 
+            //make sure the cost is going down
+            double cost = costFunction(trainingDataList);
+            System.out.println("cost = " + cost);
+
             //find the biggest change
             double biggestWeightChange = findMaxChange(oldWeights, parameters.weights);
             if(biggestWeightChange > biggestChange){
@@ -73,7 +77,7 @@ public class NeuralNetwork {
                 biggestChange = biggestBiasChange;
             }
 
-            System.out.println("biggestChange = " + biggestChange);
+            //System.out.println("biggestChange = " + biggestChange);
         } while(biggestChange > changeTolerance);
     }
 
@@ -98,7 +102,7 @@ public class NeuralNetwork {
         for(Pair<SimpleMatrix, SimpleMatrix> dataPair: trainingDataList) {
             try {
                 //calculate the network's current error vector for this pair
-                costSum += calculateError(dataPair.getKey(), dataPair.getValue());
+                costSum += calculateError(dataPair.getKey(), dataPair.getValue()).elementSum();
             }
             catch(IllegalArgumentException e){
                 //unable to use the given pair of input and output
@@ -107,7 +111,7 @@ public class NeuralNetwork {
                 System.err.println("Training datum could not be used. Continuing...");
             }
         }
-        System.out.printf("Training data pairs rejected: %d\n", exceptionCount);
+        //System.out.printf("Training data pairs rejected: %d\n", exceptionCount);
         return costSum / (trainingDataList.size() - exceptionCount);
     }
 
@@ -145,17 +149,14 @@ public class NeuralNetwork {
 
             //calculate the final f'
             SimpleMatrix finalBeforeNormalizedZ = beforeNormalizedZ.get(L-1);
-            SimpleMatrix fPrimeL = new SimpleMatrix(parameters.outputSize, 1);
-            for(int j = 0; j < parameters.outputSize; j++) {
-                fPrimeL.set(j, normalizerDerivitave(finalBeforeNormalizedZ.get(j)));
-            }
+            SimpleMatrix fPrimeL = normalizerDerivitave(finalBeforeNormalizedZ);
 
             //create a place to store the gradient vector
             NNParameters gradientVector = new NNParameters(parameters.inputSize, parameters.hiddenLayerSize, parameters.outputSize, L);
 
             //each delta vector roughly corresponds to a z vector
             //calculate the first delta vector
-            SimpleMatrix firstDeltaVector = fPrimeL.scale(calculateErrorDerivative(finalResult, desiredOutput));
+            SimpleMatrix firstDeltaVector = calculateErrorDerivative(finalResult, desiredOutput).elementMult(fPrimeL);
             //apply as a correction to the last set of biases
             for(int row = 0; row < firstDeltaVector.numRows(); row++){
                 gradientVector.setBiasValue(L-1, row, firstDeltaVector.get(row));
@@ -170,45 +171,31 @@ public class NeuralNetwork {
             }
 
             //calculate previous delta vectors and gradient
-            SimpleMatrix previousDelta = firstDeltaVector;
+            SimpleMatrix currentDelta = firstDeltaVector;
             for(int l = L-2; l >= 0; l--) { //l represents the index of the delta we are about to find
                 SimpleMatrix thisWeightsMatrix = parameters.weights.get(l+1);
                 SimpleMatrix thisBeforeNormalizedZ = beforeNormalizedZ.get(l);
                 SimpleMatrix thisActivationA = activationA.get(l);
 
-                SimpleMatrix weightsTransposeByPreviousDelta = thisWeightsMatrix.transpose().mult(previousDelta);
-
+                SimpleMatrix weightsTransposeByPreviousDelta = thisWeightsMatrix.transpose().mult(currentDelta);
                 //calculate the f' vector at this layer
-                SimpleMatrix fPrimeVector = new SimpleMatrix(thisBeforeNormalizedZ.numRows(), 1);
-                for(int j = 0; j < thisBeforeNormalizedZ.numRows(); j++) {
-                    double fSubL_j = normalizerDerivitave(thisBeforeNormalizedZ.get(j));
-                    fPrimeVector.set(j, fSubL_j);
-                }
+                SimpleMatrix fPrimeVector = normalizerDerivitave(thisBeforeNormalizedZ);
 
                 //calculate the next delta vector
-                SimpleMatrix nextDelta = new SimpleMatrix(fPrimeVector.numRows(), 1);
-                for(int i = 0; i < nextDelta.numRows(); i++){
-                    double product = fPrimeVector.get(i) * weightsTransposeByPreviousDelta.get(i);
-                    nextDelta.set(i, product);
-                }
-
+                currentDelta = weightsTransposeByPreviousDelta.elementMult(fPrimeVector);
                 //apply as a correction to this set of biases
-                for(int row = 0; row < nextDelta.numRows(); row++){
-                    gradientVector.setBiasValue(l, row, nextDelta.get(row));
+                for(int row = 0; row < currentDelta.numRows(); row++){
+                    gradientVector.setBiasValue(l, row, currentDelta.get(row));
                 }
 
                 //calculate this part of the weight gradient from the delta vector
-                SimpleMatrix thisWeightGradient = nextDelta.mult(thisActivationA.transpose());
-
+                SimpleMatrix thisWeightGradient = currentDelta.mult(thisActivationA.transpose());
                 //apply as a correction to this set of weights
                 for(int row = 0; row < thisWeightGradient.numRows(); row++){
                     for(int col = 0; col < thisWeightGradient.numCols(); col++){
                         gradientVector.setWeightValue(l, row, col, thisWeightGradient.get(row, col));
                     }
                 }
-
-                //prepare for the next iteration
-                previousDelta = nextDelta;
             }
 
             //add this one to the sum
@@ -269,6 +256,16 @@ public class NeuralNetwork {
         return (Math.exp(-z) * Math.pow(1.0 + Math.exp(-z), -2.0));
     }
 
+    private static SimpleMatrix normalizerDerivitave(SimpleMatrix matrix){
+        SimpleMatrix toReturn = new SimpleMatrix(matrix.numRows(), matrix.numCols());
+        for(int row = 0; row < matrix.numRows(); row++){
+            for(int col = 0; col < matrix.numCols(); col++){
+                toReturn.set(row, col, normalizerDerivitave(matrix.get(row, col)));
+            }
+        }
+        return toReturn;
+    }
+
     public String serialize(){
         Gson gson = new GsonBuilder().setPrettyPrinting().create();
         return gson.toJson(this);
@@ -277,5 +274,44 @@ public class NeuralNetwork {
     public static NeuralNetwork deserialize(String jsonNeuralNetwork){
         Gson gson = new Gson();
         return gson.fromJson(jsonNeuralNetwork, NeuralNetwork.class);
+    }
+
+    public static void runTests(List<Pair<SimpleMatrix, SimpleMatrix>> testingData, NeuralNetwork nn){
+        int successCount = 0;
+        int totalCount = 0;
+        for(Pair<SimpleMatrix, SimpleMatrix> testingDatum : testingData) {
+            SimpleMatrix input = testingDatum.getKey();
+            SimpleMatrix expectedOutput = testingDatum.getValue();
+            //try to calculate the answer
+            SimpleMatrix actualOutput = nn.calculate(input);
+            if (actualOutput.numCols() == 1) {
+                totalCount++;
+            }
+            else {
+                System.err.println("One of the testing results was a full matrix, not a vector as expected");
+                continue;
+            }
+            if (findMaxIndex(expectedOutput) == findMaxIndex(actualOutput)) {
+                successCount++;
+            }
+        }
+        double accuracy = ((double) successCount) / ((double) totalCount);
+        System.out.println("accuracy = " + accuracy);
+    }
+
+    static int findMaxIndex(SimpleMatrix vector){
+        if(vector.numCols() != 1){
+            throw new IllegalArgumentException("The argument was a full matrix, not a vector as expected");
+        }
+        double maxVal = -1.0;
+        int maxIndex = -1;
+        for(int i = 0; i < vector.numRows(); i++) {
+            double thisVal = vector.get(i, 0);
+            if(thisVal > maxVal){
+                maxVal = thisVal;
+                maxIndex = i;
+            }
+        }
+        return maxIndex;
     }
 }
