@@ -5,7 +5,7 @@ import java.io.*;
 import java.util.List;
 
 public class DigitRecognizer {
-	private static final double TOLERANCE = 0.0001;
+	private static final double TOLERANCE = 0.00001;
 	public static void main(String[] args){
 		//no args
 		if(args.length == 0){
