@@ -1,20 +1,25 @@
+package neuralnetwork;
+
 import javafx.util.Pair;
-import neuralnetwork.NeuralNetwork;
 import org.ejml.simple.SimpleMatrix;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 import java.util.ArrayList;
 import java.util.List;
-import static neuralnetwork.NeuralNetwork.runTests;
+import static org.junit.jupiter.api.Assertions.*;
 
-class SimpleTester {
-	void run(){
-		List<Pair<SimpleMatrix, SimpleMatrix>> trainingData = getTrainingData();
-		NeuralNetwork nn = new NeuralNetwork(2, 4, 4, 2, 0.0000005);
-		nn.train(trainingData);
-		runTests(trainingData, nn);
-	}
+class NeuralNetworkTest {
+	//members
+	private NeuralNetwork nn = null;
+	private List<Pair<SimpleMatrix, SimpleMatrix>> trainingData = null;
+	private static final double TOLERANCE = 0.003;
 
-	private List<Pair<SimpleMatrix, SimpleMatrix>> getTrainingData(){
-		List<Pair<SimpleMatrix, SimpleMatrix>> trainingData = new ArrayList<>(4);
+	@BeforeEach
+	void setUp() {
+		nn = new NeuralNetwork(2, 4, 4, 2, TOLERANCE);
+
+		trainingData = new ArrayList<>(4);
 		//first pair
 		double[][] tempArrayIn1 = {{2},{0}};
 		SimpleMatrix input = new SimpleMatrix(tempArrayIn1);
@@ -64,7 +69,17 @@ class SimpleTester {
 		double[][] tempArrayOut8 = {{0},{0},{0},{1}};
 		output = new SimpleMatrix(tempArrayOut8);
 		trainingData.add(new Pair<>(input,output));
+	}
+	@AfterEach
+	void tearDown() {
+		nn = null;
+		trainingData = null;
+	}
 
-		return trainingData;
+	@Test
+	void train() {
+		nn.train(trainingData);
+		double accuracy = NeuralNetwork.runTests(trainingData, nn);
+		assertTrue(accuracy > 0.5);
 	}
 }

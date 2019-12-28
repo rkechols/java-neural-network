@@ -81,11 +81,6 @@ public class DigitRecognizer {
                     System.err.println("Couldn't properly write to a file to save the neural network.");
                 }
                 break;
-            case "test":
-                System.out.println("Running a simple test for easier debugging");
-                SimpleTester tester = new SimpleTester();
-                tester.run();
-                return;
             default:
                 printUsage();
                 return;

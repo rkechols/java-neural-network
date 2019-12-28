@@ -276,7 +276,7 @@ public class NeuralNetwork {
         return gson.fromJson(jsonNeuralNetwork, NeuralNetwork.class);
     }
 
-    public static void runTests(List<Pair<SimpleMatrix, SimpleMatrix>> testingData, NeuralNetwork nn){
+    public static double runTests(List<Pair<SimpleMatrix, SimpleMatrix>> testingData, NeuralNetwork nn){
         int successCount = 0;
         int totalCount = 0;
         for(Pair<SimpleMatrix, SimpleMatrix> testingDatum : testingData) {
@@ -297,6 +297,7 @@ public class NeuralNetwork {
         }
         double accuracy = ((double) successCount) / ((double) totalCount);
         System.out.println("accuracy = " + accuracy);
+        return accuracy;
     }
 
     static int findMaxIndex(SimpleMatrix vector){
