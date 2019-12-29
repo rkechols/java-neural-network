@@ -4,12 +4,13 @@ import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import javafx.util.Pair;
 import org.ejml.simple.SimpleMatrix;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Random;
+
+import java.util.*;
 
 public class NeuralNetwork {
 	//data members
+	private static final int BATCH_SIZE = 128;
+	//private static final int BATCH_SIZE = 3;
 	private NNParameters parameters;
 	private final double tolerance;
 	private static final Random rand = new Random();
@@ -47,9 +48,10 @@ public class NeuralNetwork {
 		//use back-propogation to correct our weights and biases until all changes are very small
 		double changeInCost;
 		double previousCost = costBeforeTraining;
-		do {
+		do { //run an epoch
 			//adjust the current weights and biases
-			backPropogate(trainingDataList);
+			backPropogateByBatches(trainingDataList);
+			//backPropogate(trainingDataList);
 			//make sure the cost is going down
 			double newCost = costFunction(trainingDataList);
 			System.out.println("cost = " + newCost);
@@ -79,6 +81,36 @@ public class NeuralNetwork {
 		}
 		//System.out.printf("Training data pairs rejected: %d\n", exceptionCount);
 		return costSum / (trainingDataList.size() - exceptionCount);
+	}
+
+	private void backPropogateByBatches(List<Pair<SimpleMatrix, SimpleMatrix>> trainingDataList){
+		int trainingSize = trainingDataList.size();
+
+		//randomize the order that training data will be pulled
+		List<Integer> allIndices = new ArrayList<>(trainingSize);
+		for(int i = 0; i < trainingSize; i++){
+			allIndices.add(i);
+		}
+		Collections.shuffle(allIndices, rand);
+
+		//make batches
+		List<List<Pair<SimpleMatrix, SimpleMatrix>>> allBatches = new ArrayList<>(1 + trainingSize / BATCH_SIZE);
+		List<Pair<SimpleMatrix, SimpleMatrix>> tempBatch = null;
+		for(int i = 0; i < allIndices.size(); i++){
+			if(tempBatch == null){ //new batch
+				tempBatch = new ArrayList<>(BATCH_SIZE);
+			}
+			tempBatch.add(trainingDataList.get(allIndices.get(i)));
+			if(tempBatch.size() == BATCH_SIZE || i == allIndices.size()-1){ //end of this batch
+				allBatches.add(tempBatch);
+				tempBatch = null;
+			}
+		}
+
+		//call backPropogate on each batch
+		for(List<Pair<SimpleMatrix, SimpleMatrix>> batch: allBatches){
+			backPropogate(batch);
+		}
 	}
 
 	private void backPropogate(List<Pair<SimpleMatrix, SimpleMatrix>> trainingDataList){
