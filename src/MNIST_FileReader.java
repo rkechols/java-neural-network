@@ -12,12 +12,12 @@ class MNIST_FileReader {
 	private int imageHeight;
 	private int imageWidth;
 
-	MNIST_FileReader(String imagesFileName, String labelsFileName) {
+	public MNIST_FileReader(String imagesFileName, String labelsFileName) {
 		this.imagesFileName = imagesFileName;
 		this.labelsFileName = labelsFileName;
 	}
 
-	List<Pair<SimpleMatrix, SimpleMatrix>> readFiles(){
+	public List<Pair<SimpleMatrix, SimpleMatrix>> readFiles(){
 		try(BufferedInputStream imagesFile = new BufferedInputStream(new FileInputStream(new File(imagesFileName)));
 		    BufferedInputStream labelsFile = new BufferedInputStream(new FileInputStream(new File(labelsFileName)))) {
 			//header in the images file

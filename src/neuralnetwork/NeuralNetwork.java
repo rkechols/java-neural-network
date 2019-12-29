@@ -5,11 +5,15 @@ import com.google.gson.GsonBuilder;
 import javafx.util.Pair;
 import org.ejml.simple.SimpleMatrix;
 
+import java.io.File;
+import java.io.FileWriter;
+import java.io.IOException;
 import java.util.*;
 
 public class NeuralNetwork {
 	//data members
 	private static final int BATCH_SIZE = 128;
+	private static final boolean LOG = true;
 	//private static final int BATCH_SIZE = 3;
 	private NNParameters parameters;
 	private final double tolerance;
@@ -48,17 +52,22 @@ public class NeuralNetwork {
 		//use back-propogation to correct our weights and biases until all changes are very small
 		double changeInCost;
 		double previousCost = costBeforeTraining;
+		double accuracy;
 		do { //run an epoch
 			//adjust the current weights and biases
 			backPropogateByBatches(trainingDataList);
 			//backPropogate(trainingDataList);
 			//make sure the cost is going down
 			double newCost = costFunction(trainingDataList);
-			System.out.println("cost = " + newCost);
+			if(LOG) saveToLog(newCost, "cost_log.csv");
 			changeInCost = previousCost - newCost;
 			//prepare for next iteration
 			previousCost = newCost;
-		} while(previousCost > tolerance);
+
+			accuracy = runTests(trainingDataList, this);
+			if(LOG) saveToLog(accuracy, "accuracy_log.csv");
+		//} while(previousCost > tolerance);
+		} while(accuracy <= 0.5);
 		//} while(changeInCost > tolerance);
 	}
 
@@ -293,12 +302,10 @@ public class NeuralNetwork {
 				successCount++;
 			}
 		}
-		double accuracy = ((double) successCount) / ((double) totalCount);
-		System.out.println("accuracy = " + accuracy);
-		return accuracy;
+		return ((double) successCount) / ((double) totalCount);
 	}
 
-	static int findMaxIndex(SimpleMatrix vector){
+	public static int findMaxIndex(SimpleMatrix vector){
 		if(vector.numCols() != 1){
 			throw new IllegalArgumentException("The argument was a full matrix, not a vector as expected");
 		}
@@ -312,5 +319,18 @@ public class NeuralNetwork {
 			}
 		}
 		return maxIndex;
+	}
+
+	private static void saveToLog(Double value, String filename){
+		try {
+			FileWriter log = new FileWriter(new File(filename), true);
+			log.append(value.toString());
+			log.append('\n');
+			log.close();
+		}
+		catch (IOException e) {
+			e.printStackTrace();
+			System.err.println("Could not write to log");
+		}
 	}
 }

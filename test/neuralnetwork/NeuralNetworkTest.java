@@ -14,7 +14,7 @@ class NeuralNetworkTest {
 	private NeuralNetwork nn = null;
 	private List<Pair<SimpleMatrix, SimpleMatrix>> trainingData = null;
 	//private static final double TOLERANCE = 0.00007295;
-	private static final double TOLERANCE = 0.00001;
+	private static final double TOLERANCE = 0.000001;
 
 	@BeforeEach
 	void setUp() {
@@ -82,5 +82,13 @@ class NeuralNetworkTest {
 		nn.train(trainingData);
 		double accuracy = NeuralNetwork.runTests(trainingData, nn);
 		assertTrue(accuracy > 0.5);
+		//
+		double[][] tempArrayIn1 = {{3},{-0.5}};
+		SimpleMatrix input = new SimpleMatrix(tempArrayIn1);
+		double[][] tempArrayOut1 = {{1},{0},{0},{0}};
+		SimpleMatrix expectedOutput = new SimpleMatrix(tempArrayOut1);
+		trainingData.add(new Pair<>(input,expectedOutput));
+		SimpleMatrix output = nn.calculate(input);
+		System.out.println("done");
 	}
 }

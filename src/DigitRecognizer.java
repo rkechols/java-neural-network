@@ -5,7 +5,7 @@ import java.io.*;
 import java.util.List;
 
 public class DigitRecognizer {
-	private static final double TOLERANCE = 0.01;
+	private static final double TOLERANCE = 0.000001;
 	public static void main(String[] args){
 		//no args
 		if(args.length == 0){
@@ -63,6 +63,7 @@ public class DigitRecognizer {
 					System.err.println("Training data not loaded properly; aborting construction of neural network");
 					return;
 				}
+				System.out.printf("There are %d data pairs for training\n", trainingData.size());
 
 				//save the neural network to a file
 				try {
