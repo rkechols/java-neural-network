@@ -10,19 +10,18 @@ class NNParameters {
 	final int inputSize;
 	final int hiddenLayerSize;
 	final int outputSize;
-	final int numberOfLayers;
+	final int numberOfTransitions;
 	List<SimpleMatrix> weights;
 	List<SimpleMatrix> biases;
 
 	//constructor
-
-	NNParameters(int inputSize, int hiddenLayerSize, int outputSize, int numberOfLayers) {
+	NNParameters(int inputSize, int hiddenLayerSize, int outputSize, int numberOfTransitions) {
 		this.inputSize = inputSize;
 		this.hiddenLayerSize = hiddenLayerSize;
 		this.outputSize = outputSize;
-		this.numberOfLayers = numberOfLayers;
-		weights = new ArrayList<>(numberOfLayers);
-		biases = new ArrayList<>(numberOfLayers);
+		this.numberOfTransitions = numberOfTransitions;
+		weights = new ArrayList<>(numberOfTransitions);
+		biases = new ArrayList<>(numberOfTransitions);
 
 		Random rand = new Random();
 
@@ -32,7 +31,7 @@ class NNParameters {
 		SimpleMatrix firstBiasesVector = SimpleMatrix.random(hiddenLayerSize, 1, 0.0, 0.0, rand);
 		biases.add(firstBiasesVector);
 		//generate the middle n-2 transitions
-		for(int i = 1; i < numberOfLayers - 1; i++) {
+		for(int i = 1; i < numberOfTransitions - 1; i++) {
 			SimpleMatrix middleWeightMatrix = SimpleMatrix.random(hiddenLayerSize, hiddenLayerSize, 0.0, 0.0, rand);
 			weights.add(middleWeightMatrix);
 			SimpleMatrix middleBiasesVector = SimpleMatrix.random(hiddenLayerSize, 1, 0.0, 0.0, rand);
@@ -45,13 +44,13 @@ class NNParameters {
 		biases.add(lastBiasesVector);
 	}
 
-	NNParameters(int inputSize, int hiddenLayerSize, int outputSize, int numberOfLayers, Random rand) {
+	NNParameters(int inputSize, int hiddenLayerSize, int outputSize, int numberOfTransitions, Random rand) {
 		this.inputSize = inputSize;
 		this.hiddenLayerSize = hiddenLayerSize;
 		this.outputSize = outputSize;
-		this.numberOfLayers = numberOfLayers;
-		weights = new ArrayList<>(numberOfLayers);
-		biases = new ArrayList<>(numberOfLayers);
+		this.numberOfTransitions = numberOfTransitions;
+		weights = new ArrayList<>(numberOfTransitions);
+		biases = new ArrayList<>(numberOfTransitions);
 
 		//generate the first transition
 		SimpleMatrix firstWeightMatrix = SimpleMatrix.random(hiddenLayerSize, inputSize, 0.0, 1.0, rand);
@@ -59,7 +58,7 @@ class NNParameters {
 		SimpleMatrix firstBiasesVector = SimpleMatrix.random(hiddenLayerSize, 1, 0.0, 1.0, rand);
 		biases.add(firstBiasesVector);
 		//generate the middle n-2 transitions
-		for(int i = 1; i < numberOfLayers - 1; i++) {
+		for(int i = 1; i < numberOfTransitions - 1; i++) {
 			SimpleMatrix middleWeightMatrix = SimpleMatrix.random(hiddenLayerSize, hiddenLayerSize, 0.0, 1.0, rand);
 			weights.add(middleWeightMatrix);
 			SimpleMatrix middleBiasesVector = SimpleMatrix.random(hiddenLayerSize, 1, 0.0, 1.0, rand);
@@ -83,13 +82,13 @@ class NNParameters {
 	}
 
 	NNParameters plus(NNParameters second){
-		if(!second.dimensionMatch(inputSize, hiddenLayerSize, outputSize, numberOfLayers)){
+		if(second.isDimensionMismatch(inputSize, hiddenLayerSize, outputSize, numberOfTransitions)){
 			throw new IllegalArgumentException("The two NNParameters objects to add do not have matching dimensions.");
 		}
 		List<SimpleMatrix> secondWeights = second.weights;
 		List<SimpleMatrix> secondBiases = second.biases;
-		NNParameters toReturn = new NNParameters(inputSize, hiddenLayerSize, outputSize, numberOfLayers);
-		for(int layer = 0; layer < numberOfLayers; layer++) {
+		NNParameters toReturn = new NNParameters(inputSize, hiddenLayerSize, outputSize, numberOfTransitions);
+		for(int layer = 0; layer < numberOfTransitions; layer++) {
 			SimpleMatrix theseWeights = weights.get(layer);
 			SimpleMatrix thoseWeights = secondWeights.get(layer);
 			SimpleMatrix theseBiases = biases.get(layer);
@@ -107,13 +106,13 @@ class NNParameters {
 	}
 
 	NNParameters minus(NNParameters second){
-		if(!second.dimensionMatch(inputSize, hiddenLayerSize, outputSize, numberOfLayers)){
+		if(second.isDimensionMismatch(inputSize, hiddenLayerSize, outputSize, numberOfTransitions)){
 			throw new IllegalArgumentException("The two NNParameters objects to subtract do not have matching dimensions.");
 		}
 		List<SimpleMatrix> secondWeights = second.weights;
 		List<SimpleMatrix> secondBiases = second.biases;
-		NNParameters toReturn = new NNParameters(inputSize, hiddenLayerSize, outputSize, numberOfLayers);
-		for(int layer = 0; layer < numberOfLayers; layer++) {
+		NNParameters toReturn = new NNParameters(inputSize, hiddenLayerSize, outputSize, numberOfTransitions);
+		for(int layer = 0; layer < numberOfTransitions; layer++) {
 			SimpleMatrix theseWeights = weights.get(layer);
 			SimpleMatrix thoseWeights = secondWeights.get(layer);
 			SimpleMatrix theseBiases = biases.get(layer);
@@ -130,9 +129,26 @@ class NNParameters {
 		return toReturn;
 	}
 
+	NNParameters multiply(double factor){
+		NNParameters toReturn = new NNParameters(inputSize, hiddenLayerSize, outputSize, numberOfTransitions);
+		for(int layer = 0; layer < numberOfTransitions; layer++) {
+			SimpleMatrix theseWeights = weights.get(layer);
+			SimpleMatrix theseBiases = biases.get(layer);
+			for(int row = 0; row < theseWeights.numRows(); row++) {
+				double biasProduct = theseBiases.get(row) * factor;
+				toReturn.setBiasValue(layer, row, biasProduct);
+				for(int column = 0; column < theseWeights.numCols(); column++){
+					double weightProduct = theseWeights.get(row, column) * factor;
+					toReturn.setWeightValue(layer, row, column, weightProduct);
+				}
+			}
+		}
+		return toReturn;
+	}
+
 	NNParameters divide(double denominator){
-		NNParameters toReturn = new NNParameters(inputSize, hiddenLayerSize, outputSize, numberOfLayers);
-		for(int layer = 0; layer < numberOfLayers; layer++) {
+		NNParameters toReturn = new NNParameters(inputSize, hiddenLayerSize, outputSize, numberOfTransitions);
+		for(int layer = 0; layer < numberOfTransitions; layer++) {
 			SimpleMatrix theseWeights = weights.get(layer);
 			SimpleMatrix theseBiases = biases.get(layer);
 			for(int row = 0; row < theseWeights.numRows(); row++) {
@@ -147,10 +163,10 @@ class NNParameters {
 		return toReturn;
 	}
 
-	private boolean dimensionMatch(int inputSizeIn, int hiddenLayerSizeIn, int outputSizeIn, int numberOfLayersIn){
-		return (inputSizeIn == inputSize &&
+	private boolean isDimensionMismatch(int inputSizeIn, int hiddenLayerSizeIn, int outputSizeIn, int numberOfLayersIn){
+		return !(inputSizeIn == inputSize &&
 				hiddenLayerSizeIn == hiddenLayerSize &&
 				outputSizeIn == outputSize &&
-				numberOfLayersIn == numberOfLayers);
+				numberOfLayersIn == numberOfTransitions);
 	}
 }

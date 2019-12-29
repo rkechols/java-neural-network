@@ -11,29 +11,30 @@ import java.util.*;
 
 public class NeuralNetwork {
 	//data members
-	//private static final int BATCH_SIZE = 128;
-	private static final int BATCH_SIZE = 64;
-	//private static final int BATCH_SIZE = 3;
-	private static final boolean PRINT_TO_LOG = true;
-	private static final boolean PRINT_TO_TERMINAL = true;
+	private boolean printToLog;
+	private boolean printToTerminal;
 	public static final String LOGS = "logs";
 	public static final String COST_LOG_CSV = LOGS + File.separator + "cost_log.csv";
 	public static final String ACCURACY_LOG_CSV = LOGS + File.separator + "accuracy_log.csv";
 	private NNParameters parameters;
 	private final double tolerance;
+	private final double learningRate;
+	private final int batchSize;
 	private static final Random rand = new Random();
 
 	//constructor
-	public NeuralNetwork(int inputSize, int hiddenLayerSize, int outputSize, int hiddenLayers, double tolerance) {
-		if(hiddenLayers < 2){
-			throw new IllegalArgumentException("Number of hidden layers must be 2 or greater.");
-		}
+	public NeuralNetwork(int inputSize, int hiddenLayerSize, int outputSize, int hiddenLayers, double tolerance,
+	                     double learningRate, int batchSize, boolean printToLog, boolean printToTerminal) {
+		if(hiddenLayers < 1) throw new IllegalArgumentException("Number of hidden layers must be 1 or greater.");
 		//by passing a Random object into the constructor, it will be initialized with random values
 		parameters = new NNParameters(inputSize, hiddenLayerSize, outputSize, hiddenLayers+1, rand);
 		this.tolerance = tolerance;
+		this.learningRate = learningRate;
+		this.batchSize = batchSize;
+		this.printToLog = printToLog;
+		this.printToTerminal = printToTerminal;
 	}
 
-	//train a single input to its desired output
 	private SimpleMatrix calculateError(SimpleMatrix input, SimpleMatrix desiredOutput){
 		//verify valid data to train on
 		verifyInputVector(input);
@@ -44,18 +45,28 @@ public class NeuralNetwork {
 		return desiredOutput.minus(actualOutput).elementPower(2.0);
 	}
 
+	private double calculateErrorScalar(SimpleMatrix input, SimpleMatrix desiredOutput){
+		//verify valid data to train on
+		verifyInputVector(input);
+		verifyOutputVector(desiredOutput);
+		//figure out what the network gets right now
+		SimpleMatrix actualOutput = calculate(input);
+		double magnitude = vectorLength(desiredOutput.minus(actualOutput));
+		return (Math.pow(magnitude, 2.0) / 2.0);
+	}
+
 	private SimpleMatrix calculateErrorDerivative(SimpleMatrix actualOutput, SimpleMatrix desiredOutput){
 		return actualOutput.minus(desiredOutput).scale(-2.0);
 	}
 
 	//train a list of inputs and outputs
 	public void train(List<Pair<SimpleMatrix, SimpleMatrix>> trainingDataList){
-		if(PRINT_TO_LOG) {
+		if(printToLog) {
 			saveToLog("Cost", COST_LOG_CSV);
 			saveToLog("Accuracy", ACCURACY_LOG_CSV);
 		}
 		double costBeforeTraining = costFunction(trainingDataList);
-		if(PRINT_TO_TERMINAL) System.out.println("costBeforeTraining = " + costBeforeTraining);
+		if(printToTerminal) System.out.println("costBeforeTraining = " + costBeforeTraining);
 
 		//use back-propogation to correct our weights and biases until all changes are very small
 		double changeInCost;
@@ -66,14 +77,14 @@ public class NeuralNetwork {
 			backPropogateByBatches(trainingDataList);
 			//check cost
 			double newCost = costFunction(trainingDataList);
-			if(PRINT_TO_LOG) saveToLog(newCost, COST_LOG_CSV);
-			if(PRINT_TO_TERMINAL) System.out.println("cost = " + newCost);
+			if(printToLog) saveToLog(newCost, COST_LOG_CSV);
+			if(printToTerminal) System.out.println("cost = " + newCost);
 			changeInCost = previousCost - newCost;
 			previousCost = newCost;
 			//check accuracy
 			accuracy = runTests(trainingDataList, this);
-			if(PRINT_TO_LOG) saveToLog(accuracy, ACCURACY_LOG_CSV);
-			if(PRINT_TO_TERMINAL) System.out.println("accuracy = " + accuracy);
+			if(printToLog) saveToLog(accuracy, ACCURACY_LOG_CSV);
+			if(printToTerminal) System.out.println("accuracy = " + accuracy);
 		//} while(previousCost > tolerance);
 		//} while(accuracy <= 0.5);
 		} while(changeInCost > tolerance);
@@ -85,9 +96,10 @@ public class NeuralNetwork {
 		int exceptionCount = 0;
 		for(Pair<SimpleMatrix, SimpleMatrix> dataPair: trainingDataList) {
 			try {
-				//calculate the network's current error vector for this pair and average the elements
-				SimpleMatrix errorVector = calculateError(dataPair.getKey(), dataPair.getValue());
-				costSum += (errorVector.elementSum())/((double) errorVector.numRows());
+				SimpleMatrix actualOutput = calculate(dataPair.getKey());
+				SimpleMatrix differenceVector = dataPair.getValue().minus(actualOutput);
+				double lengthOfDifferenceVector = vectorLength(differenceVector);
+				costSum += Math.pow(lengthOfDifferenceVector, 2.0);
 			}
 			catch(IllegalArgumentException e){
 				//unable to use the given pair of input and output
@@ -96,8 +108,12 @@ public class NeuralNetwork {
 				System.err.println("Training datum could not be used. Continuing...");
 			}
 		}
-		//System.out.printf("Training data pairs rejected: %d\n", exceptionCount);
-		return costSum / (trainingDataList.size() - exceptionCount);
+		if(exceptionCount == trainingDataList.size()){
+			System.err.println("No training data to use.");
+			return 0.0;
+		}
+		if(exceptionCount != 0) System.out.printf("Training data pairs rejected: %d\n", exceptionCount);
+		return costSum / (2.0 * (trainingDataList.size() - exceptionCount));
 	}
 
 	private void backPropogateByBatches(List<Pair<SimpleMatrix, SimpleMatrix>> trainingDataList){
@@ -112,14 +128,14 @@ public class NeuralNetwork {
 		System.out.println("New epoch; re-shuffling batches");
 
 		//make batches
-		List<List<Pair<SimpleMatrix, SimpleMatrix>>> allBatches = new ArrayList<>(1 + trainingSize / BATCH_SIZE);
+		List<List<Pair<SimpleMatrix, SimpleMatrix>>> allBatches = new ArrayList<>(1 + trainingSize / batchSize);
 		List<Pair<SimpleMatrix, SimpleMatrix>> tempBatch = null;
 		for(int i = 0; i < allIndices.size(); i++){
 			if(tempBatch == null){ //new batch
-				tempBatch = new ArrayList<>(BATCH_SIZE);
+				tempBatch = new ArrayList<>(batchSize);
 			}
 			tempBatch.add(trainingDataList.get(allIndices.get(i)));
-			if(tempBatch.size() == BATCH_SIZE || i == allIndices.size()-1){ //end of this batch
+			if(tempBatch.size() == batchSize || i == allIndices.size()-1){ //end of this batch
 				allBatches.add(tempBatch);
 				tempBatch = null;
 			}
@@ -132,7 +148,7 @@ public class NeuralNetwork {
 	}
 
 	private void backPropogate(List<Pair<SimpleMatrix, SimpleMatrix>> trainingDataList){
-		final int L = parameters.numberOfLayers;
+		final int L = parameters.numberOfTransitions;
 		//establish a sum "gradient vector" starting with 0.0 in every slot
 		NNParameters sumGradientVector = new NNParameters(parameters.inputSize, parameters.hiddenLayerSize, parameters.outputSize, L);
 
@@ -328,6 +344,18 @@ public class NeuralNetwork {
 			}
 		}
 		return maxIndex;
+	}
+
+	public static double vectorLength(SimpleMatrix vector){
+		if(vector.numCols() != 1){
+			throw new IllegalArgumentException("The argument was a full matrix, not a vector as expected");
+		}
+		double sumOfSquares = 0.0;
+		for(int i = 0; i < vector.numRows(); i++) {
+			double thisVal = vector.get(i, 0);
+			sumOfSquares += Math.pow(thisVal, 2.0);
+		}
+		return Math.pow(sumOfSquares, 0.5);
 	}
 
 	private static void saveToLog(String value, String filename){

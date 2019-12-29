@@ -18,7 +18,7 @@ class NeuralNetworkTest {
 
 	@BeforeEach
 	void setUp() {
-		nn = new NeuralNetwork(2, 4, 4, 2, TOLERANCE);
+		nn = new NeuralNetwork(2, 4, 4, 2, TOLERANCE, 1.0, 8, true, true);
 
 		trainingData = new ArrayList<>(4);
 		//first pair
