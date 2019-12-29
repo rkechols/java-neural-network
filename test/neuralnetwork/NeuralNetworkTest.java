@@ -3,6 +3,7 @@ package neuralnetwork;
 import javafx.util.Pair;
 import org.ejml.simple.SimpleMatrix;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import java.util.ArrayList;
@@ -13,8 +14,7 @@ class NeuralNetworkTest {
 	//members
 	private NeuralNetwork nn = null;
 	private List<Pair<SimpleMatrix, SimpleMatrix>> trainingData = null;
-	//private static final double TOLERANCE = 0.00007295;
-	private static final double TOLERANCE = 0.000001;
+	private static final double TOLERANCE = 0.00001;
 
 	@BeforeEach
 	void setUp() {
@@ -81,7 +81,6 @@ class NeuralNetworkTest {
 	void train() {
 		nn.train(trainingData);
 		double accuracy = NeuralNetwork.runTests(trainingData, nn);
-		assertTrue(accuracy > 0.5);
 		//
 		double[][] tempArrayIn1 = {{3},{-0.5}};
 		SimpleMatrix input = new SimpleMatrix(tempArrayIn1);
@@ -89,6 +88,6 @@ class NeuralNetworkTest {
 		SimpleMatrix expectedOutput = new SimpleMatrix(tempArrayOut1);
 		trainingData.add(new Pair<>(input,expectedOutput));
 		SimpleMatrix output = nn.calculate(input);
-		System.out.println("done");
+		assertEquals(NeuralNetwork.findMaxIndex(expectedOutput), NeuralNetwork.findMaxIndex(output));
 	}
 }

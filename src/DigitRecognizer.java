@@ -5,7 +5,7 @@ import java.io.*;
 import java.util.List;
 
 public class DigitRecognizer {
-	private static final double TOLERANCE = 0.000001;
+	private static final double TOLERANCE = 0.00001;
 	public static void main(String[] args){
 		//no args
 		if(args.length == 0){
@@ -101,7 +101,8 @@ public class DigitRecognizer {
 			return;
 		}
 		System.out.println("Run some tests...");
-		NeuralNetwork.runTests(testingData, nn);
+		double finalAccuracy = NeuralNetwork.runTests(testingData, nn);
+		System.out.println("finalAccuracy = " + finalAccuracy);
 	}
 
 	private static List<Pair<SimpleMatrix, SimpleMatrix>> loadTrainingData(){

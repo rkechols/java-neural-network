@@ -4,7 +4,6 @@ import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import javafx.util.Pair;
 import org.ejml.simple.SimpleMatrix;
-
 import java.io.File;
 import java.io.FileWriter;
 import java.io.IOException;
@@ -12,9 +11,14 @@ import java.util.*;
 
 public class NeuralNetwork {
 	//data members
-	private static final int BATCH_SIZE = 128;
-	private static final boolean LOG = true;
+	//private static final int BATCH_SIZE = 128;
+	private static final int BATCH_SIZE = 64;
 	//private static final int BATCH_SIZE = 3;
+	private static final boolean PRINT_TO_LOG = true;
+	private static final boolean PRINT_TO_TERMINAL = true;
+	public static final String LOGS = "logs";
+	public static final String COST_LOG_CSV = LOGS + File.separator + "cost_log.csv";
+	public static final String ACCURACY_LOG_CSV = LOGS + File.separator + "accuracy_log.csv";
 	private NNParameters parameters;
 	private final double tolerance;
 	private static final Random rand = new Random();
@@ -46,8 +50,12 @@ public class NeuralNetwork {
 
 	//train a list of inputs and outputs
 	public void train(List<Pair<SimpleMatrix, SimpleMatrix>> trainingDataList){
+		if(PRINT_TO_LOG) {
+			saveToLog("Cost", COST_LOG_CSV);
+			saveToLog("Accuracy", ACCURACY_LOG_CSV);
+		}
 		double costBeforeTraining = costFunction(trainingDataList);
-		System.out.println("costBeforeTraining = " + costBeforeTraining);
+		if(PRINT_TO_TERMINAL) System.out.println("costBeforeTraining = " + costBeforeTraining);
 
 		//use back-propogation to correct our weights and biases until all changes are very small
 		double changeInCost;
@@ -56,19 +64,19 @@ public class NeuralNetwork {
 		do { //run an epoch
 			//adjust the current weights and biases
 			backPropogateByBatches(trainingDataList);
-			//backPropogate(trainingDataList);
-			//make sure the cost is going down
+			//check cost
 			double newCost = costFunction(trainingDataList);
-			if(LOG) saveToLog(newCost, "cost_log.csv");
+			if(PRINT_TO_LOG) saveToLog(newCost, COST_LOG_CSV);
+			if(PRINT_TO_TERMINAL) System.out.println("cost = " + newCost);
 			changeInCost = previousCost - newCost;
-			//prepare for next iteration
 			previousCost = newCost;
-
+			//check accuracy
 			accuracy = runTests(trainingDataList, this);
-			if(LOG) saveToLog(accuracy, "accuracy_log.csv");
+			if(PRINT_TO_LOG) saveToLog(accuracy, ACCURACY_LOG_CSV);
+			if(PRINT_TO_TERMINAL) System.out.println("accuracy = " + accuracy);
 		//} while(previousCost > tolerance);
-		} while(accuracy <= 0.5);
-		//} while(changeInCost > tolerance);
+		//} while(accuracy <= 0.5);
+		} while(changeInCost > tolerance);
 	}
 
 	private double costFunction(List<Pair<SimpleMatrix, SimpleMatrix>> trainingDataList){
@@ -101,6 +109,7 @@ public class NeuralNetwork {
 			allIndices.add(i);
 		}
 		Collections.shuffle(allIndices, rand);
+		System.out.println("New epoch; re-shuffling batches");
 
 		//make batches
 		List<List<Pair<SimpleMatrix, SimpleMatrix>>> allBatches = new ArrayList<>(1 + trainingSize / BATCH_SIZE);
@@ -319,6 +328,19 @@ public class NeuralNetwork {
 			}
 		}
 		return maxIndex;
+	}
+
+	private static void saveToLog(String value, String filename){
+		try {
+			FileWriter log = new FileWriter(new File(filename));
+			log.append(value);
+			log.append('\n');
+			log.close();
+		}
+		catch (IOException e) {
+			e.printStackTrace();
+			System.err.println("Could not write to log");
+		}
 	}
 
 	private static void saveToLog(Double value, String filename){
