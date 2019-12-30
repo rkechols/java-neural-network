@@ -45,30 +45,15 @@ class NNParameters {
 	}
 
 	NNParameters(int inputSize, int hiddenLayerSize, int outputSize, int numberOfTransitions, Random rand) {
-		this.inputSize = inputSize;
-		this.hiddenLayerSize = hiddenLayerSize;
-		this.outputSize = outputSize;
-		this.numberOfTransitions = numberOfTransitions;
-		weights = new ArrayList<>(numberOfTransitions);
-		biases = new ArrayList<>(numberOfTransitions);
-
-		//generate the first transition
-		SimpleMatrix firstWeightMatrix = SimpleMatrix.random(hiddenLayerSize, inputSize, 0.0, 1.0, rand);
-		weights.add(firstWeightMatrix);
-		SimpleMatrix firstBiasesVector = SimpleMatrix.random(hiddenLayerSize, 1, 0.0, 1.0, rand);
-		biases.add(firstBiasesVector);
-		//generate the middle n-2 transitions
-		for(int i = 1; i < numberOfTransitions - 1; i++) {
-			SimpleMatrix middleWeightMatrix = SimpleMatrix.random(hiddenLayerSize, hiddenLayerSize, 0.0, 1.0, rand);
-			weights.add(middleWeightMatrix);
-			SimpleMatrix middleBiasesVector = SimpleMatrix.random(hiddenLayerSize, 1, 0.0, 1.0, rand);
-			biases.add(middleBiasesVector);
+		this(inputSize, hiddenLayerSize, outputSize, numberOfTransitions);
+		for(int l = 0; l < numberOfTransitions; l++){
+			for(int row = 0; row < weights.get(l).numRows(); row++){
+				for(int col = 0; col < weights.get(l).numCols(); col++){
+					setWeightValue(l, row, col, rand.nextGaussian());
+				}
+				setBiasValue(l, row, rand.nextGaussian());
+			}
 		}
-		//generate the last transition
-		SimpleMatrix lastWeightMatrix = SimpleMatrix.random(outputSize, hiddenLayerSize, 0.0, 1.0, rand);
-		weights.add(lastWeightMatrix);
-		SimpleMatrix lastBiasesVector = SimpleMatrix.random(outputSize, 1, 0.0, 1.0, rand);
-		biases.add(lastBiasesVector);
 	}
 
 	//other functions

@@ -15,10 +15,14 @@ class NeuralNetworkTest {
 	private NeuralNetwork nn = null;
 	private List<Pair<SimpleMatrix, SimpleMatrix>> trainingData = null;
 	private static final double TOLERANCE = 0.00001;
+	private static final double LEARNING_RATE = 1.0;
+	private static final int BATCH_SIZE = 4;
+	private static final boolean PRINT_TO_LOG = false;
+	private static final boolean PRINT_TO_TERMINAL = true;
 
 	@BeforeEach
 	void setUp() {
-		nn = new NeuralNetwork(2, 4, 4, 2, TOLERANCE, 1.0, 8, true, true);
+		nn = new NeuralNetwork(2, 4, 4, 2, TOLERANCE, LEARNING_RATE, BATCH_SIZE, PRINT_TO_LOG, PRINT_TO_TERMINAL);
 
 		trainingData = new ArrayList<>(4);
 		//first pair
