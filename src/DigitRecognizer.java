@@ -10,7 +10,7 @@ public class DigitRecognizer {
 	//private static final int BATCH_SIZE = 128;
 	//private static final int BATCH_SIZE = 64;
 	private static final int BATCH_SIZE = 30;
-	public static final boolean PRINT_TO_LOG = false;
+	public static final boolean PRINT_TO_LOG = true;
 	public static final boolean PRINT_TO_TERMINAL = true;
 
 	public static void main(String[] args){

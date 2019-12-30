@@ -1,33 +1,27 @@
 package neuralnetwork;
 
+import javafx.util.Pair;
 import org.ejml.simple.SimpleMatrix;
+import java.util.List;
 
 class BackPropThreadHelper extends Thread {
 	//members
-	private boolean finished = false;
-	private NNParameters resultGradient = null;
+	private NNParameters sumGradient = null;
 	private final NeuralNetwork nn;
-	private final SimpleMatrix input;
-	private final SimpleMatrix desiredOutput;
+	private final List<Pair<SimpleMatrix, SimpleMatrix>> batch;
 
 	//constructor
-	public BackPropThreadHelper(NeuralNetwork nn, SimpleMatrix input, SimpleMatrix desiredOutput) {
+	public BackPropThreadHelper(NeuralNetwork nn, List<Pair<SimpleMatrix, SimpleMatrix>> batch) {
 		this.nn = nn;
-		this.input = input;
-		this.desiredOutput = desiredOutput;
+		this.batch = batch;
 	}
 
 	@Override
-	public synchronized void start() {
-		resultGradient = nn.backPropogateSingle(input, desiredOutput);
-		finished = true;
+	public void run() {
+		sumGradient = nn.backPropogateBatch(batch);
 	}
 
-	boolean isFinished(){
-		return finished;
-	}
-
-	NNParameters getResultGradient() {
-		return resultGradient;
+	NNParameters getSumGradient() {
+		return sumGradient;
 	}
 }

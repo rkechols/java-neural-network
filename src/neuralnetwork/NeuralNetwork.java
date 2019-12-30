@@ -12,8 +12,8 @@ import java.util.*;
 public class NeuralNetwork {
 	//static
 	public static final String LOGS = "logs";
-	public static final String COST_LOG_CSV = LOGS + File.separator + "cost_log.csv";
-	public static final String ACCURACY_LOG_CSV = LOGS + File.separator + "accuracy_log.csv";
+	public static final String COST_LOG_CSV = LOGS + File.separator + "multithread_cost_log.csv";
+	public static final String ACCURACY_LOG_CSV = LOGS + File.separator + "multithread_accuracy_log.csv";
 	private static final Random rand = new Random();
 	//data members
 	private NNParameters parameters;
@@ -140,43 +140,32 @@ public class NeuralNetwork {
 			}
 		}
 
-		//call backPropogate on each batch
-		for(List<Pair<SimpleMatrix, SimpleMatrix>> batch: allBatches){
-			backPropogate(batch);
-			//check cost
-			double newCost = costFunction(trainingDataList);
-			if(printToLog) saveToLog(newCost, COST_LOG_CSV);
-			if(printToTerminal) System.out.println("cost = " + newCost);
-			//check accuracy
-			double accuracy = runTests(trainingDataList, this);
-			if(printToLog) saveToLog(accuracy, ACCURACY_LOG_CSV);
-			if(printToTerminal) System.out.println("accuracy = " + accuracy);
-		}
-	}
-
-	private void backPropogate(List<Pair<SimpleMatrix, SimpleMatrix>> trainingDataList){
 		if(multiThreaded){
-			backPropogateMultiThreaded(trainingDataList);
-			return;
+			backPropogateBatchesMultiThreaded(allBatches, trainingSize);
 		}
-
-		//establish a sum "gradient vector" starting with 0.0 in every slot
-		NNParameters sumGradientVector = getBlankParameters();
-		for(Pair<SimpleMatrix, SimpleMatrix> trainingPair: trainingDataList) {
-			//find the gradient from this single training pair
-			NNParameters gradientVector = backPropogateSingle(trainingPair.getKey(), trainingPair.getValue());
-			//add it to the sum
-			sumGradientVector = sumGradientVector.plus(gradientVector);
+		else {
+			//call backPropogate on each batch
+			for (List<Pair<SimpleMatrix, SimpleMatrix>> batch : allBatches) {
+				//calculate the gradient for this batch
+				NNParameters sumGradientVector = backPropogateBatch(batch);
+				//use the average gradient from training data to correct our neural network
+				applySumGradientToParameters(sumGradientVector, trainingDataList.size());
+			}
 		}
-
-		//use the average gradient from training data to correct our neural network
-		parameters = parameters.minus(sumGradientVector.multiply(learningRate/trainingDataList.size()));
+		//check cost
+		double newCost = costFunction(trainingDataList);
+		if(printToLog) saveToLog(newCost, COST_LOG_CSV);
+		if(printToTerminal) System.out.println("cost = " + newCost);
+		//check accuracy
+		double accuracy = runTests(trainingDataList, this);
+		if(printToLog) saveToLog(accuracy, ACCURACY_LOG_CSV);
+		if(printToTerminal) System.out.println("accuracy = " + accuracy);
 	}
 
-	private void backPropogateMultiThreaded(List<Pair<SimpleMatrix, SimpleMatrix>> trainingDataList){
+	private void backPropogateBatchesMultiThreaded(List<List<Pair<SimpleMatrix, SimpleMatrix>>> batches, int numberOfTrainingPairs){
 		List<BackPropThreadHelper> threadHelpers = new LinkedList<>();
-		for(Pair<SimpleMatrix, SimpleMatrix> trainingPair: trainingDataList) {
-			BackPropThreadHelper helper = new BackPropThreadHelper(this, trainingPair.getKey(), trainingPair.getValue());
+		for(List<Pair<SimpleMatrix, SimpleMatrix>> batch: batches) {
+			BackPropThreadHelper helper = new BackPropThreadHelper(this, batch);
 			helper.start();
 			threadHelpers.add(helper);
 		}
@@ -190,8 +179,8 @@ public class NeuralNetwork {
 			allFinished = true;
 			for(int i = 0; i < threadHelpers.size(); i++){
 				BackPropThreadHelper helper = threadHelpers.get(i);
-				if(helper.isFinished()){
-					NNParameters gradientVector = helper.getResultGradient();
+				NNParameters gradientVector = helper.getSumGradient();
+				if(gradientVector != null){
 					//add it to the sum
 					sumGradientVector = sumGradientVector.plus(gradientVector);
 					//get rid of this ThreadHelper
@@ -204,10 +193,27 @@ public class NeuralNetwork {
 		} while (!allFinished);
 
 		//use the average gradient from training data to correct our neural network
-		parameters = parameters.minus(sumGradientVector.multiply(learningRate/trainingDataList.size()));
+		applySumGradientToParameters(sumGradientVector, numberOfTrainingPairs);
 	}
 
-	NNParameters backPropogateSingle(SimpleMatrix input, SimpleMatrix desiredOutput){
+	private void applySumGradientToParameters(NNParameters sumGradientVector, int numberOfTrainingPairs){
+		//use the average gradient from training data to correct our neural network
+		parameters = parameters.minus(sumGradientVector.multiply(learningRate / numberOfTrainingPairs));
+	}
+
+	NNParameters backPropogateBatch(List<Pair<SimpleMatrix, SimpleMatrix>> trainingDataList){
+		//establish a sum "gradient vector" starting with 0.0 in every slot
+		NNParameters sumGradientVector = getBlankParameters();
+		for(Pair<SimpleMatrix, SimpleMatrix> trainingPair: trainingDataList) {
+			//find the gradient from this single training pair
+			NNParameters gradientVector = backPropogateSingle(trainingPair.getKey(), trainingPair.getValue());
+			//add it to the sum
+			sumGradientVector = sumGradientVector.plus(gradientVector);
+		}
+		return sumGradientVector;
+	}
+
+	private NNParameters backPropogateSingle(SimpleMatrix input, SimpleMatrix desiredOutput){
 		final int L = parameters.numberOfTransitions;
 		//create a place to store the gradient vector
 		NNParameters gradientVector = new NNParameters(parameters.inputSize, parameters.hiddenLayerSize, parameters.outputSize, L);
