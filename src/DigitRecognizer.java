@@ -9,8 +9,8 @@ public class DigitRecognizer {
 	private static final double LEARNING_RATE = 3.0;
 	//private static final int BATCH_SIZE = 128;
 	//private static final int BATCH_SIZE = 64;
-	private static final int BATCH_SIZE = 10;
-	public static final boolean PRINT_TO_LOG = true;
+	private static final int BATCH_SIZE = 30;
+	public static final boolean PRINT_TO_LOG = false;
 	public static final boolean PRINT_TO_TERMINAL = true;
 
 	public static void main(String[] args){
@@ -77,7 +77,8 @@ public class DigitRecognizer {
 					//construct and train the network
 					System.out.println("Training the neural network...");
 					//nn = new NeuralNetwork((28*28), 16, MNIST_FileReader.NUMBER_OF_LABEL_TYPES, 2, 0.00015);
-					nn = new NeuralNetwork((28 * 28), 30, MNIST_FileReader.NUMBER_OF_LABEL_TYPES, 1, TOLERANCE, LEARNING_RATE, BATCH_SIZE, PRINT_TO_LOG, PRINT_TO_TERMINAL);
+					nn = new NeuralNetwork((28 * 28), 30, MNIST_FileReader.NUMBER_OF_LABEL_TYPES, 1,
+							TOLERANCE, LEARNING_RATE, BATCH_SIZE, PRINT_TO_LOG, PRINT_TO_TERMINAL, true);
 					nn.train(trainingData);
 					//write the neural network to the file
 					BufferedWriter writer = new BufferedWriter(new FileWriter(new File(fileNameToSave)));

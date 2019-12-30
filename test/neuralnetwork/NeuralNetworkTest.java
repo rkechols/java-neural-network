@@ -22,7 +22,8 @@ class NeuralNetworkTest {
 
 	@BeforeEach
 	void setUp() {
-		nn = new NeuralNetwork(2, 4, 4, 2, TOLERANCE, LEARNING_RATE, BATCH_SIZE, PRINT_TO_LOG, PRINT_TO_TERMINAL);
+		nn = new NeuralNetwork(2, 4, 4, 2, TOLERANCE, LEARNING_RATE,
+				BATCH_SIZE, PRINT_TO_LOG, PRINT_TO_TERMINAL, false);
 
 		trainingData = new ArrayList<>(4);
 		//first pair
@@ -85,6 +86,7 @@ class NeuralNetworkTest {
 	void train() {
 		nn.train(trainingData);
 		double accuracy = NeuralNetwork.runTests(trainingData, nn);
+		System.out.println("Final accuracy = " + accuracy);
 		//
 		double[][] tempArrayIn1 = {{3},{-0.5}};
 		SimpleMatrix input = new SimpleMatrix(tempArrayIn1);

@@ -10,21 +10,23 @@ import java.io.IOException;
 import java.util.*;
 
 public class NeuralNetwork {
-	//data members
-	private boolean printToLog;
-	private boolean printToTerminal;
+	//static
 	public static final String LOGS = "logs";
 	public static final String COST_LOG_CSV = LOGS + File.separator + "cost_log.csv";
 	public static final String ACCURACY_LOG_CSV = LOGS + File.separator + "accuracy_log.csv";
+	private static final Random rand = new Random();
+	//data members
 	private NNParameters parameters;
 	private final double tolerance;
 	private final double learningRate;
 	private final int batchSize;
-	private static final Random rand = new Random();
+	private final boolean printToLog;
+	private final boolean printToTerminal;
+	private final boolean multiThreaded;
 
 	//constructor
 	public NeuralNetwork(int inputSize, int hiddenLayerSize, int outputSize, int hiddenLayers, double tolerance,
-	                     double learningRate, int batchSize, boolean printToLog, boolean printToTerminal) {
+	                     double learningRate, int batchSize, boolean printToLog, boolean printToTerminal, boolean multiThreaded) {
 		if(hiddenLayers < 1) throw new IllegalArgumentException("Number of hidden layers must be 1 or greater.");
 		//by passing a Random object into the constructor, it will be initialized with random values
 		parameters = new NNParameters(inputSize, hiddenLayerSize, outputSize, hiddenLayers+1, rand);
@@ -33,6 +35,7 @@ public class NeuralNetwork {
 		this.batchSize = batchSize;
 		this.printToLog = printToLog;
 		this.printToTerminal = printToTerminal;
+		this.multiThreaded = multiThreaded;
 	}
 
 	private SimpleMatrix calculateError(SimpleMatrix input, SimpleMatrix desiredOutput){
@@ -152,9 +155,13 @@ public class NeuralNetwork {
 	}
 
 	private void backPropogate(List<Pair<SimpleMatrix, SimpleMatrix>> trainingDataList){
-		//establish a sum "gradient vector" starting with 0.0 in every slot
-		NNParameters sumGradientVector = new NNParameters(parameters.inputSize, parameters.hiddenLayerSize, parameters.outputSize, parameters.numberOfTransitions);
+		if(multiThreaded){
+			backPropogateMultiThreaded(trainingDataList);
+			return;
+		}
 
+		//establish a sum "gradient vector" starting with 0.0 in every slot
+		NNParameters sumGradientVector = getBlankParameters();
 		for(Pair<SimpleMatrix, SimpleMatrix> trainingPair: trainingDataList) {
 			//find the gradient from this single training pair
 			NNParameters gradientVector = backPropogateSingle(trainingPair.getKey(), trainingPair.getValue());
@@ -166,7 +173,41 @@ public class NeuralNetwork {
 		parameters = parameters.minus(sumGradientVector.multiply(learningRate/trainingDataList.size()));
 	}
 
-	private NNParameters backPropogateSingle(SimpleMatrix input, SimpleMatrix desiredOutput){
+	private void backPropogateMultiThreaded(List<Pair<SimpleMatrix, SimpleMatrix>> trainingDataList){
+		List<BackPropThreadHelper> threadHelpers = new LinkedList<>();
+		for(Pair<SimpleMatrix, SimpleMatrix> trainingPair: trainingDataList) {
+			BackPropThreadHelper helper = new BackPropThreadHelper(this, trainingPair.getKey(), trainingPair.getValue());
+			helper.start();
+			threadHelpers.add(helper);
+		}
+
+		//establish a sum "gradient vector" starting with 0.0 in every slot
+		NNParameters sumGradientVector = getBlankParameters();
+
+		//wait for all calculations to finish
+		boolean allFinished;
+		do {
+			allFinished = true;
+			for(int i = 0; i < threadHelpers.size(); i++){
+				BackPropThreadHelper helper = threadHelpers.get(i);
+				if(helper.isFinished()){
+					NNParameters gradientVector = helper.getResultGradient();
+					//add it to the sum
+					sumGradientVector = sumGradientVector.plus(gradientVector);
+					//get rid of this ThreadHelper
+					threadHelpers.remove(i--);
+				}
+				else {
+					allFinished = false;
+				}
+			}
+		} while (!allFinished);
+
+		//use the average gradient from training data to correct our neural network
+		parameters = parameters.minus(sumGradientVector.multiply(learningRate/trainingDataList.size()));
+	}
+
+	NNParameters backPropogateSingle(SimpleMatrix input, SimpleMatrix desiredOutput){
 		final int L = parameters.numberOfTransitions;
 		//create a place to store the gradient vector
 		NNParameters gradientVector = new NNParameters(parameters.inputSize, parameters.hiddenLayerSize, parameters.outputSize, L);
@@ -390,5 +431,9 @@ public class NeuralNetwork {
 			e.printStackTrace();
 			System.err.println("Could not write to log");
 		}
+	}
+
+	private NNParameters getBlankParameters(){
+		return new NNParameters(parameters.inputSize, parameters.hiddenLayerSize, parameters.outputSize, parameters.numberOfTransitions);
 	}
 }
