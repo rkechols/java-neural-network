@@ -13,14 +13,16 @@ public class DigitRecognizer {
 	public static final boolean PRINT_TO_LOG = true;
 	public static final boolean PRINT_TO_TERMINAL = true;
 
+	private static NeuralNetwork nn = null;
+	private static String fileNameToSave = "no_name_provided.txt";
+	private static boolean saved = false;
+
 	public static void main(String[] args){
 		//no args
 		if(args.length == 0){
 			printUsage();
 			return;
 		}
-
-		NeuralNetwork nn = null;
 
 		switch(args[0]) {
 			case "load":
@@ -55,13 +57,14 @@ public class DigitRecognizer {
 					System.err.println("File could not be found to load the neural network.");
 				}
 				break;
+
 			case "new":
 				if (args.length == 1) {
 					//needs a file name to save to
 					printUsage();
 					return;
 				}
-				String fileNameToSave = args[1];
+				fileNameToSave = args[1];
 
 				//load training data
 				System.out.println("Loading training data...");
@@ -72,24 +75,20 @@ public class DigitRecognizer {
 				}
 				System.out.printf("There are %d data pairs for training\n", trainingData.size());
 
+				//set up the emergency save in case something happens
+				setAbortWatcher();
+
+				//construct and train the network
+				//nn = new NeuralNetwork((28*28), 16, MNIST_FileReader.NUMBER_OF_LABEL_TYPES, 2, 0.00015);
+				nn = new NeuralNetwork((28 * 28), 30, MNIST_FileReader.NUMBER_OF_LABEL_TYPES, 1,
+						TOLERANCE, LEARNING_RATE, BATCH_SIZE, PRINT_TO_LOG, PRINT_TO_TERMINAL, true);
+				System.out.println("Training the neural network...");
+				nn.train(trainingData);
+
 				//save the neural network to a file
-				try {
-					//construct and train the network
-					System.out.println("Training the neural network...");
-					//nn = new NeuralNetwork((28*28), 16, MNIST_FileReader.NUMBER_OF_LABEL_TYPES, 2, 0.00015);
-					nn = new NeuralNetwork((28 * 28), 30, MNIST_FileReader.NUMBER_OF_LABEL_TYPES, 1,
-							TOLERANCE, LEARNING_RATE, BATCH_SIZE, PRINT_TO_LOG, PRINT_TO_TERMINAL, true);
-					nn.train(trainingData);
-					//write the neural network to the file
-					BufferedWriter writer = new BufferedWriter(new FileWriter(new File(fileNameToSave)));
-					writer.write(nn.serialize());
-					writer.close();
-					System.out.printf("Neural network constructed and saved to file %s\n", fileNameToSave);
-				} catch (IOException e) {
-					e.printStackTrace();
-					System.err.println("Couldn't properly write to a file to save the neural network.");
-				}
+				saveNeuralNetworkToFile();
 				break;
+
 			default:
 				printUsage();
 				return;
@@ -127,5 +126,32 @@ public class DigitRecognizer {
 		System.out.println("Please provide command-line arguments in one of the following ways:");
 		System.out.println("new [filenameToCreate]");
 		System.out.println("load [filenameToLoad]");
+	}
+
+	public static void saveNeuralNetworkToFile() {
+		if(saved || nn == null){
+			return;
+		}
+		try {
+			BufferedWriter writer = new BufferedWriter(new FileWriter(new File(fileNameToSave)));
+			writer.write(nn.serialize());
+			writer.close();
+			saved = true;
+			System.out.printf("Neural network saved to file %s\n", fileNameToSave);
+		}
+		catch (IOException e) {
+			e.printStackTrace();
+			System.err.println("Couldn't properly write to a file to save the neural network.");
+		}
+	}
+
+	private static void setAbortWatcher() {
+		Runtime.getRuntime().addShutdownHook(new Thread() {
+			/** This handler will be called on Control-C pressed */
+			@Override
+			public void run() {
+				saveNeuralNetworkToFile();
+			}
+		});
 	}
 }
