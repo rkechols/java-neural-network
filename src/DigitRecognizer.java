@@ -5,6 +5,7 @@ import java.io.*;
 import java.util.List;
 
 public class DigitRecognizer {
+	//constants
 	private static final double TOLERANCE = 0.00001;
 	private static final double LEARNING_RATE = 3.0;
 	//private static final int BATCH_SIZE = 128;
@@ -12,10 +13,11 @@ public class DigitRecognizer {
 	private static final int BATCH_SIZE = 30;
 	public static final boolean PRINT_TO_LOG = true;
 	public static final boolean PRINT_TO_TERMINAL = true;
-
+	//members
 	private static NeuralNetwork nn = null;
 	private static String fileNameToSave = "no_name_provided.txt";
 	private static boolean saved = false;
+	private static List<Pair<SimpleMatrix, SimpleMatrix>> trainingData = null;
 
 	public static void main(String[] args){
 		//no args
@@ -24,6 +26,7 @@ public class DigitRecognizer {
 			return;
 		}
 
+		//perform desired function
 		switch(args[0]) {
 			case "load":
 				if (args.length == 1) {
@@ -32,30 +35,7 @@ public class DigitRecognizer {
 					return;
 				}
 				String neuralNetworkFileName = args[1];
-
-				try {
-					System.out.printf("Loading neural network from file %s\n", neuralNetworkFileName);
-					BufferedReader reader = new BufferedReader(new FileReader(new File(neuralNetworkFileName)));
-					//read the stuff in the file
-					StringBuilder stringifiedNN = new StringBuilder();
-					try {
-						while (reader.ready()) {
-							stringifiedNN.append(reader.readLine());
-							stringifiedNN.append('\n');
-						}
-						reader.close();
-					} catch (IOException e) {
-						e.printStackTrace();
-						System.err.println("Could not properly read file to load NeuralNetwork");
-						return;
-					}
-					//make the neural network
-					nn = NeuralNetwork.deserialize(stringifiedNN.toString());
-					System.out.println("Neural network loaded successfully.");
-				} catch (FileNotFoundException e) {
-					//e.printStackTrace();
-					System.err.println("File could not be found to load the neural network.");
-				}
+				loadNeuralNetworkFromFile(neuralNetworkFileName);
 				break;
 
 			case "new":
@@ -65,28 +45,44 @@ public class DigitRecognizer {
 					return;
 				}
 				fileNameToSave = args[1];
-
 				//load training data
 				System.out.println("Loading training data...");
-				List<Pair<SimpleMatrix, SimpleMatrix>> trainingData = loadTrainingData();
+				trainingData = loadTrainingData();
 				if (trainingData == null) {
 					System.err.println("Training data not loaded properly; aborting construction of neural network");
 					return;
 				}
 				System.out.printf("There are %d data pairs for training\n", trainingData.size());
-
 				//set up the emergency save in case something happens
 				setAbortWatcher();
-
 				//construct and train the network
 				//nn = new NeuralNetwork((28*28), 16, MNIST_FileReader.NUMBER_OF_LABEL_TYPES, 2, 0.00015);
 				nn = new NeuralNetwork((28 * 28), 30, MNIST_FileReader.NUMBER_OF_LABEL_TYPES, 1,
 						TOLERANCE, LEARNING_RATE, BATCH_SIZE, PRINT_TO_LOG, PRINT_TO_TERMINAL, true);
 				System.out.println("Training the neural network...");
 				nn.train(trainingData);
-
 				//save the neural network to a file
 				saveNeuralNetworkToFile();
+				break;
+
+			case "continue":
+				if (args.length == 1) {
+					//needs a file name to load
+					printUsage();
+					return;
+				}
+				fileNameToSave = args[1];
+				//load the neural network
+				loadNeuralNetworkFromFile(fileNameToSave);
+				if(nn == null){ //no neural network loaded
+					return;
+				}
+				//load training data
+				trainingData = loadTrainingData();
+				//set up the emergency save in case something happens
+				setAbortWatcher();
+				//set the neural network training again
+				nn.train(trainingData);
 				break;
 
 			default:
@@ -95,7 +91,7 @@ public class DigitRecognizer {
 		}
 
 		if(nn == null){
-			System.err.println("No neural network constructed to run tests.");
+			System.err.println("No neural network found to run tests.");
 			return;
 		}
 
@@ -126,6 +122,7 @@ public class DigitRecognizer {
 		System.out.println("Please provide command-line arguments in one of the following ways:");
 		System.out.println("new [filenameToCreate]");
 		System.out.println("load [filenameToLoad]");
+		System.out.println("continue [filenameToContinue]");
 	}
 
 	public static void saveNeuralNetworkToFile() {
@@ -142,6 +139,33 @@ public class DigitRecognizer {
 		catch (IOException e) {
 			e.printStackTrace();
 			System.err.println("Couldn't properly write to a file to save the neural network.");
+		}
+	}
+
+	private static void loadNeuralNetworkFromFile(String neuralNetworkFileName){
+		try {
+			System.out.printf("Loading neural network from file %s\n", neuralNetworkFileName);
+			BufferedReader reader = new BufferedReader(new FileReader(new File(neuralNetworkFileName)));
+			//read the stuff in the file
+			StringBuilder stringifiedNN = new StringBuilder();
+			try {
+				while(reader.ready()) {
+					stringifiedNN.append(reader.readLine());
+					stringifiedNN.append('\n');
+				}
+				reader.close();
+			}
+			catch (IOException e) {
+				e.printStackTrace();
+				System.err.println("Could not properly read file to load NeuralNetwork");
+				return;
+			}
+			//make the neural network
+			nn = NeuralNetwork.deserialize(stringifiedNN.toString());
+			System.out.println("Neural network loaded successfully.");
+		}
+		catch (FileNotFoundException e) {
+			System.err.println("File could not be found to load the neural network.");
 		}
 	}
 
