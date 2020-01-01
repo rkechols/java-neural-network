@@ -5,7 +5,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class DigitRecognizerTest {
 	@Test
 	void main() {
-		String[] args = {"continue", "abortTest.nn"};
+		String[] args = {"load", "multiThreadTest1.nn"};
 		DigitRecognizer.main(args);
 	}
 }
